@@ -179,24 +179,40 @@ sequenceDiagram
 │   ├── agent-manifest.json               # Root manifest (actions, peers, Otari router)
 │   ├── aidmesh_concierge.network.json    # Data-only Neuro-SAN 3-agent graph
 │   ├── links.json                        # Named peer links (clinic_peer, shelter_peer)
+│   ├── favicon.svg                       # Origin icon
 │   ├── bridge/action-bridge.html         # ping/capabilities/network; blocks read_sly_data
 │   ├── lib/
 │   │   ├── agent-planner.mjs             # PII quarantine, EN/ES intent parse & follow-up Q&A
 │   │   ├── i18n.mjs                      # Symmetric EN / ES UI dictionary
 │   │   ├── private-filter.mjs            # Byte-parity copy of packages/private-filter
 │   │   └── synthesizer.mjs               # Zero-Key + Otari BYOK match synthesis
-│   ├── runtime/                          # engine.js, runner.js, ui.js, cruse.js, action-transport.js
+│   ├── runtime/                          # engine.js, runner.js, ui.js, cruse.js, action-transport.js, LICENSE
 │   ├── index.html                        # Dual manifest <link> & modulepreload hints
-│   ├── styles.css                        # Glassmorphic motionable & responsive CSS
-│   └── site.js                           # Orchestrator & DOM action registrations
-├── origin-b-clinic-peer/                 # Port 8002: Clinic Eligibility Peer + clinics.json
-├── origin-c-shelter-peer/                # Port 8003: Shelter Availability Peer + shelters.json
+│   ├── styles.css                        # Glassmorphic, responsive & print CSS
+│   └── site.js                           # Orchestrator & 5 website_* action registrations
+├── origin-b-clinic-peer/                 # Port 8002: Clinic Eligibility Peer
+│   ├── _headers, .nojekyll, favicon.svg, index.html, links.json
+│   ├── agent-manifest.json & .well-known/{agent-manifest.json, nsdeploy.json}
+│   ├── clinic_eligibility.network.json   # clinic_lookup_agent Neuro-SAN definition
+│   ├── bridge/action-bridge.html         # lookup_clinics + origin allowlist validation
+│   └── data/clinics.json                 # 7 multi-city free clinic records
+├── origin-c-shelter-peer/                # Port 8003: Emergency Shelter Availability Peer
+│   ├── _headers, .nojekyll, favicon.svg, index.html, links.json
+│   ├── agent-manifest.json & .well-known/{agent-manifest.json, nsdeploy.json}
+│   ├── shelter_availability.network.json # shelter_lookup_agent Neuro-SAN definition
+│   ├── bridge/action-bridge.html         # lookup_shelters + origin allowlist validation
+│   └── data/shelters.json                # 8 multi-city shelter capacity records
 ├── packages/private-filter/              # Standalone zero-dependency OSS filter + unit tests
 ├── scripts/
 │   ├── dev-cors-server.py                # Fast dual-stack HTTP/1.1 CORS static server
-│   └── configure-origins.mjs             # Reversible localhost <-> production origin switcher
+│   ├── configure-origins.mjs             # Reversible localhost <-> production origin switcher
+│   ├── verify-live-origins.mjs           # Live HTTP 200, CORS * & .well-known verifier
+│   └── browser-e2e.mjs                   # Headless Chrome/Edge CDP end-to-end verifier
 └── tests/
-    ├── conformance.test.mjs              # Spec, manifest, bridge, planner, parity & secret checks
+    ├── conformance.test.mjs              # Spec, manifest, planner, parity & secret checks
+    ├── bridge-execution.test.mjs         # VM execution of all 3 action-bridge.html files
+    ├── runtime-and-byok.test.mjs         # Capability routing, runner.js, SSE streaming & fallback
+    ├── configure-origins.test.mjs        # Production HTTPS rewrite & localhost reset tests
     └── http-and-bridge.test.mjs          # Live HTTP/200, CORS OPTIONS & <50ms latency checks
 ```
 
