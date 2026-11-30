@@ -196,3 +196,66 @@ sequenceDiagram
 
 ---
 
+## Making the Project More Agentic
+
+AidMesh is wired as a working 3-origin Open Agentic Web mesh today, and its static contract layout lets you scale agents, peers, and reasoning without adding any backend runtime. Expand any playbook below:
+
+<details>
+<summary><strong>1. Add Specialized Neuro-SAN Agents & <code>website_*</code> Actions (Origin A)</strong></summary>
+
+1. Declare new `website_*` contracts (e.g. `website_plan_transit`, `website_check_eligibility`) under `actions.modules[]` in [origin-a-concierge/agent-manifest.json](origin-a-concierge/agent-manifest.json) (keeping [origin-a-concierge/.well-known/agent-manifest.json](origin-a-concierge/.well-known/agent-manifest.json) in sync).
+2. Add the reasoning node (for example `transit_navigator`) to [origin-a-concierge/aidmesh_concierge.network.json](origin-a-concierge/aidmesh_concierge.network.json) under `agents[]` with its `function`, `instructions`, `middleware[]`, and `actions[]`, and reference it in `intake_coordinator.tools`.
+3. Register its handler via `registerAction('website_<name>', ...)` and invoke it via `executeActionStep()` from [origin-a-concierge/runtime/runner.js](origin-a-concierge/runtime/runner.js) inside [origin-a-concierge/site.js](origin-a-concierge/site.js). `buildToolTable()` will immediately display it as `Registered ✓` inside **Agent Mesh (:8001)**.
+
+</details>
+
+<details>
+<summary><strong>2. Onboard Additional Cross-Origin Peers (<code>origin-d-*</code> Food, Legal, Transit)</strong></summary>
+
+1. Create a new directory (e.g. `origin-d-food-peer/`) with all required static files: `agent-manifest.json`, synced `.well-known/agent-manifest.json`, `.well-known/nsdeploy.json`, `<network>.network.json`, `links.json`, `.nojekyll`, `_headers`, `favicon.svg`, and `bridge/action-bridge.html` (`nsdeploy-actions-v1` + `ALLOWED_ORIGINS` validation + strict `sly_data_policy`).
+2. Add the new peer URL to `allowed_peers[]` in [origin-a-concierge/agent-manifest.json](origin-a-concierge/agent-manifest.json), `imports[]` in [origin-a-concierge/.well-known/nsdeploy.json](origin-a-concierge/.well-known/nsdeploy.json), and [origin-a-concierge/links.json](origin-a-concierge/links.json).
+3. Register its local port in [scripts/dev-cors-server.py](scripts/dev-cors-server.py) and update targets in [scripts/configure-origins.mjs](scripts/configure-origins.mjs) so `_assertAllowedPeer()`, `discoverPeers()`, and concurrent `invokePeerAction()` include it in every Consent Card dispatch.
+
+</details>
+
+<details>
+<summary><strong>3. Switch to Dynamic Capability Routing via <code>discover_network</code> & <code>get_capabilities</code></strong></summary>
+
+- Every origin bridge ([Origin A bridge](origin-a-concierge/bridge/action-bridge.html), [Origin B bridge](origin-b-clinic-peer/bridge/action-bridge.html), [Origin C bridge](origin-c-shelter-peer/bridge/action-bridge.html)) already handles `ping`, `get_capabilities`, and `discover_network` over `postMessage`.
+- Upgrade `intake_coordinator` in [origin-a-concierge/site.js](origin-a-concierge/site.js) to query `discover_network` and `get_capabilities` dynamically across allowlisted `links.json` peers, matching user intent to advertised peer tags/actions rather than fixed peer keys.
+
+</details>
+
+<details>
+<summary><strong>4. Enable Multi-Hop Peer-to-Peer Agent Handoffs</strong></summary>
+
+- Populate [origin-b-clinic-peer/links.json](origin-b-clinic-peer/links.json) (currently `{}`) with `"shelter_peer": "http://localhost:8003/shelter_availability"` and list `:8003` in Origin B's `allowed_peers` so the clinic agent can request co-located shelter bed availability on non-PII criteria, while Origin A continues blocking `read_sly_data` cross-origin access.
+
+</details>
+
+<details>
+<summary><strong>5. Stream Live Token Guidance via Mozilla Otari BYOK</strong></summary>
+
+- In [origin-a-concierge/lib/synthesizer.mjs](origin-a-concierge/lib/synthesizer.mjs) and [origin-a-concierge/lib/agent-planner.mjs](origin-a-concierge/lib/agent-planner.mjs), pass `stream: true` to `${base}/chat/completions` and read chunks with `ReadableStream` / `TextDecoderStream` to progressively render `match_synthesizer` output in `#synthesis-banner` — keeping `quarantineInlinePii()`, `assertNoSecrets()`, and Zero-Key deterministic fallback intact.
+
+</details>
+
+<details>
+<summary><strong>6. Connect Peer Bridges to Live Open Civic Feeds & Publish <code>@aidmesh/private-filter</code></strong></summary>
+
+- **Live Peer Directories:** Swap or augment `fetch('../data/clinics.json')` / `fetch('../data/shelters.json')` inside Origin B & C bridges with live CORS-enabled municipal 211 APIs, real-time shelter occupancy endpoints, or FHIR `HealthcareService` catalogs without sending user PII off Origin A.
+- **Reusable OSS Package:** Publish [packages/private-filter/](packages/private-filter/) to npm (`npm publish`) for external Open Agentic Web builders, keeping [origin-a-concierge/lib/private-filter.mjs](origin-a-concierge/lib/private-filter.mjs) byte-identical (verified automatically by [tests/conformance.test.mjs](tests/conformance.test.mjs)).
+
+</details>
+
+> [!NOTE]
+> After extending any agent, manifest, or peer bridge, always validate everything with:
+> ```bash
+> node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/http-and-bridge.test.mjs && node scripts/configure-origins.mjs --check
+> ```
+
+---
+
+## License
+
+Apache-2.0 — See [origin-a-concierge/runtime/LICENSE](origin-a-concierge/runtime/LICENSE) for vendored runtime attribution.
