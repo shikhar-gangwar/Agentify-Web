@@ -1027,3 +1027,164 @@ function applyMatchFilter() {
   });
 }
 
+// ── 6. Scenarios & Natural-Language Parsing ──────────────────────────────────
+function applySlotsToForm(slots = {}) {
+  const form = document.getElementById('intake-form');
+  if (!form) return;
+  const flash = (el) => {
+    if (!el) return;
+    el.classList.remove('field-flash');
+    void el.offsetWidth;
+    el.classList.add('field-flash');
+  };
+
+  if (slots.needs) {
+    const r = form.querySelector(`input[name="needs"][value="${slots.needs}"]`);
+    if (r) r.checked = true;
+  }
+  if (slots.city && form.elements.city) {
+    form.elements.city.value = slots.city;
+    flash(form.elements.city);
+  }
+  if (slots.age !== undefined && form.elements.age) {
+    form.elements.age.value = String(slots.age);
+    flash(form.elements.age);
+  }
+  if (slots.language && form.elements.language) {
+    form.elements.language.value = slots.language;
+    flash(form.elements.language);
+  }
+  if (typeof slots.uninsured === 'boolean' && form.elements.uninsured) {
+    form.elements.uninsured.checked = slots.uninsured;
+  }
+  if (typeof slots.family_household === 'boolean' && form.elements.family_household) {
+    form.elements.family_household.checked = slots.family_household;
+  }
+  if (typeof slots.ada_required === 'boolean' && form.elements.ada_required) {
+    form.elements.ada_required.checked = slots.ada_required;
+  }
+  syncCityChips();
+}
+
+function loadPersona(persona) {
+  const form = document.getElementById('intake-form');
+  const askEl = document.getElementById('ask-prompt-input');
+  if (!form) return;
+
+  if (persona === 'elena') {
+    if (askEl) askEl.value = 'Family in Portland speaking Spanish needing a walk-in clinic and emergency beds tonight';
+    applySlotsToForm({ city: 'Portland', age: 34, needs: 'both', language: 'Spanish', uninsured: true, family_household: true, ada_required: false });
+    form.elements.name.value = 'Elena Morales';
+    form.elements.phone.value = '503-555-0192';
+    form.elements.email.value = 'elena.morales@example.org';
+    form.elements.ssn_or_id.value = '123-45-6789';
+    form.elements.private_notes.value = 'Seeking walk-in clinic + safe family beds tonight';
+    addTrace('Scenario', 'Loaded Elena (Portland family, 5 local sly_data fields)', 'info');
+    showToast('Loaded Elena scenario (5 private fields locked locally)', 'ok');
+  } else if (persona === 'marcus') {
+    if (askEl) askEl.value = 'Age 61 in Seattle needing an ADA accessible medical clinic, uninsured';
+    applySlotsToForm({ city: 'Seattle', age: 61, needs: 'clinic', language: 'English', uninsured: true, family_household: false, ada_required: true });
+    form.elements.name.value = 'Marcus Chen';
+    form.elements.phone.value = '206-555-0148';
+    form.elements.email.value = 'marcus.c@example.org';
+    form.elements.ssn_or_id.value = '';
+    form.elements.private_notes.value = 'Uses mobility aid; needs ADA-accessible clinic intake';
+    addTrace('Scenario', 'Loaded Marcus (Seattle ADA clinic, local sly_data fields)', 'info');
+    showToast('Loaded Marcus ADA scenario', 'ok');
+  } else {
+    if (askEl) askEl.value = 'Urgent walk-in clinic and shelter in Chicago, Polish or Spanish spoken';
+    applySlotsToForm({ city: 'Chicago', age: 29, needs: 'both', language: 'Spanish', uninsured: true, family_household: false, ada_required: false });
+    form.elements.name.value = 'Sofía Kowalska';
+    form.elements.phone.value = '312-555-0188';
+    form.elements.email.value = '';
+    form.elements.ssn_or_id.value = '';
+    form.elements.private_notes.value = 'Near CTA Pink Line; needs behavioral health consult';
+    addTrace('Scenario', 'Loaded Sofía (Chicago clinic & shelter scenario)', 'info');
+    showToast('Loaded Sofía Chicago scenario', 'ok');
+  }
+
+  updatePrivateCountBadge();
+  showError('');
+}
+
+async function handleAnalyzePrompt() {
+  const input = document.getElementById('ask-prompt-input');
+  const rawPrompt = (input?.value || '').trim();
+  if (!rawPrompt) {
+    showError(state.lang === 'es' ? 'Describe brevemente lo que buscas arriba.' : 'Describe what you need above first.');
+    input?.focus();
+    return;
+  }
+  showError('');
+  const btn = document.getElementById('ask-parse-btn');
+  if (btn) btn.disabled = true;
+
+  try {
+    const result = await executeActionStep('website_parse_intent', { prompt: rawPrompt, lang: state.lang });
+    const form = document.getElementById('intake-form');
+    if (form) {
+      if (form.elements.age) form.elements.age.value = '';
+      if (form.elements.language) form.elements.language.value = '';
+      if (form.elements.family_household) form.elements.family_household.checked = false;
+      if (form.elements.ada_required) form.elements.ada_required.checked = false;
+      if (form.elements.uninsured) form.elements.uninsured.checked = result.slots.uninsured !== false;
+      PRIVATE_SLY_FIELDS.forEach((f) => {
+        if (form.elements[f]) form.elements[f].value = '';
+      });
+    }
+    applySlotsToForm(result.slots);
+
+    if (form && result.quarantined) {
+      if (result.quarantined.name) form.elements.name.value = result.quarantined.name;
+      if (result.quarantined.phone) form.elements.phone.value = result.quarantined.phone;
+      if (result.quarantined.email) form.elements.email.value = result.quarantined.email;
+      if (result.quarantined.ssn_or_id) form.elements.ssn_or_id.value = result.quarantined.ssn_or_id;
+      if (result.quarantined.private_notes) form.elements.private_notes.value = result.quarantined.private_notes;
+    }
+    updatePrivateCountBadge();
+    renderAuditVaultSummary();
+
+    const piiCount = Object.keys(result.quarantined || {}).length;
+    const msg = piiCount > 0
+      ? `Parsed "${result.slots.city || 'query'}" & quarantined ${piiCount} PII item(s) in sly_data`
+      : `Extracted structured slots for ${result.slots.city || 'aid search'} (${result.mode})`;
+    addTrace('website_parse_intent', msg, 'ok');
+    showToast(msg, 'ok');
+  } catch (err) {
+    showError(err.message);
+    addTrace('Parse Error', err.message, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ── 7. Boot Manifests, Neuro-SAN Runner & Parallel CORS Peer Discovery ───────
+async function boot() {
+  const t0 = performance.now();
+  try {
+    const artifacts = await loadAgentArtifacts({
+      manifestPath: '/agent-manifest.json',
+      linksPath: '/links.json',
+    });
+    state.manifest = artifacts.manifest;
+    state.network = artifacts.network;
+    state.links = artifacts.links;
+    state.toolTable = buildToolTable(state.network || { agents: [] });
+
+    state.peers = await discoverPeers(state.manifest, state.links);
+    state.discoveryMs = Math.round(performance.now() - t0);
+    renderPeerDiscovery();
+    renderAgentMeshTab();
+
+    const onlineCount = state.peers.filter((p) => p.online).length;
+    addTrace(
+      'Discovery + Runner',
+      `Verified ${onlineCount}/${state.peers.length} CORS peers in ${state.discoveryMs}ms; mapped ${state.toolTable.length} Neuro-SAN agents`,
+      onlineCount > 0 ? 'ok' : 'warn'
+    );
+  } catch (err) {
+    addTrace('Boot Error', err.message, 'error');
+    showError(`Runtime initialization error: ${err.message}`);
+  }
+}
+
