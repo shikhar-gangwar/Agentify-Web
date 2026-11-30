@@ -1,0 +1,57 @@
+{
+  "spec_version": "0.2",
+  "name": "shelter_availability",
+  "front_man": "shelter_lookup_agent",
+  "network_definition_path": "shelter_availability.network.json",
+  "brand": {
+    "name": "Metro Emergency Shelter Network",
+    "url": "http://localhost:8003",
+    "description": "Independent real-time emergency bed availability and shelter intake peer"
+  },
+  "networks": [
+    {
+      "name": "shelter_availability",
+      "front_man": "shelter_lookup_agent",
+      "description": "Matches non-PII availability queries against emergency shelter bed capacity",
+      "network_definition_path": "/shelter_availability.network.json",
+      "tags": [
+        "shelter",
+        "housing",
+        "peer"
+      ]
+    }
+  ],
+  "llm_router": {
+    "endpoint": "https://api.otari.ai/api/v1",
+    "mode": "deterministic_local",
+    "supported_providers": [
+      "otari",
+      "openai"
+    ]
+  },
+  "peer_policy": "restricted",
+  "allowed_peers": [
+    "http://localhost:8001"
+  ],
+  "sly_data_policy": {
+    "isolation_level": "strict",
+    "allow_external_leak": false
+  },
+  "actions": {
+    "bridge": "bridge/action-bridge.html",
+    "modules": [
+      {
+        "name": "lookup_shelters",
+        "description": "Filter local emergency shelters by city, open beds, age eligibility, and family suitability"
+      }
+    ]
+  },
+  "capabilities": {
+    "input_content_types": [
+      "application/json"
+    ],
+    "output_content_types": [
+      "application/json"
+    ]
+  }
+}
