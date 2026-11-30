@@ -4,26 +4,71 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Free Clinic Eligibility Peer — AidMesh</title>
+  <meta name="theme-color" content="#0d9488" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="agent-manifest" type="application/json" href="/agent-manifest.json" />
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f0fdfa; color: #0f172a; margin: 0; padding: 2rem 1rem; }
-    main { max-width: 720px; margin: 0 auto; background: #fff; border: 1px solid #99f6e4; border-radius: 12px; padding: 1.5rem; box-shadow: 0 4px 14px rgba(15,23,42,0.06); }
-    .pill { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: #dcfce7; color: #166534; }
-    code { background: #f1f5f9; padding: 0.15rem 0.35rem; border-radius: 4px; font-size: 0.88em; }
-    ul { line-height: 1.65; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 20% 0%, #ccfbf1 0%, #f0fdfa 45%, #f8fafc 100%);
+      color: #0f172a;
+      margin: 0;
+      min-height: 100vh;
+      padding: 2.5rem 1.25rem;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid #99f6e4;
+      border-radius: 16px;
+      padding: 1.75rem;
+      box-shadow: 0 12px 32px rgba(15, 118, 110, 0.08);
+      animation: rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #dcfce7;
+      color: #166534;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
+    h1 { margin: 0.75rem 0 0.4rem; font-size: 1.45rem; letter-spacing: -0.02em; }
+    p { color: #475569; line-height: 1.6; }
+    code { background: #f1f5f9; padding: 0.15rem 0.4rem; border-radius: 5px; font-size: 0.86em; color: #0f766e; }
+    ul { line-height: 1.85; padding-left: 1.2rem; color: #334155; }
+    a { color: #0369a1; text-decoration: none; font-weight: 600; }
+    a:hover { text-decoration: underline; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.2rem; }
+    .tag { font-size: 0.75rem; background: #f0fdfa; border: 1px solid #99f6e4; color: #115e59; padding: 0.25rem 0.6rem; border-radius: 8px; font-weight: 600; }
   </style>
 </head>
 <body>
   <main>
-    <span class="pill">Peer Origin B · Port 8002 · Online</span>
+    <span class="pill"><span class="dot"></span>Peer Origin B &middot; Port 8002 &middot; Zero-PII Static Peer</span>
     <h1>🏥 Free Clinic Eligibility Peer</h1>
-    <p>Independent static Open Agentic Web peer exposing free clinic eligibility and care capacity to consented AidMesh coordinators.</p>
+    <p>Independent Open Agentic Web node exposing free medical clinic eligibility and sliding-scale care directories to consented AidMesh coordinators over verified <code>postMessage</code> iframe bridges.</p>
     <ul>
-      <li>Manifest: <a href="/agent-manifest.json"><code>/agent-manifest.json</code></a></li>
-      <li>Discovery: <a href="/.well-known/nsdeploy.json"><code>/.well-known/nsdeploy.json</code></a></li>
-      <li>Action Bridge: <code>/bridge/action-bridge.html</code> (<code>nsdeploy-actions-v1</code> · action <code>lookup_clinics</code>)</li>
-      <li>Public Data: <a href="/data/clinics.json"><code>/data/clinics.json</code></a></li>
+      <li>Root Manifest: <a href="/agent-manifest.json"><code>/agent-manifest.json</code></a></li>
+      <li>Well-Known Manifest: <a href="/.well-known/agent-manifest.json"><code>/.well-known/agent-manifest.json</code></a></li>
+      <li>Peer Discovery: <a href="/.well-known/nsdeploy.json"><code>/.well-known/nsdeploy.json</code></a></li>
+      <li>Agent Graph: <a href="/clinic_eligibility.network.json"><code>/clinic_eligibility.network.json</code></a></li>
+      <li>Action Bridge: <code>/bridge/action-bridge.html</code> (<code>nsdeploy-actions-v1</code> &rarr; <code>lookup_clinics</code>)</li>
+      <li>Directory Catalog: <a href="/data/clinics.json"><code>/data/clinics.json</code></a></li>
     </ul>
+    <div class="badge-row">
+      <span class="tag">🔒 sly_data: strict isolation</span>
+      <span class="tag">🛡️ Zero PII retention</span>
+      <span class="tag">🌐 CORS Access-Control-Allow-Origin: *</span>
+    </div>
   </main>
 </body>
 </html>
