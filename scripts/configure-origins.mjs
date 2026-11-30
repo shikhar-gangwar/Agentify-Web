@@ -12,7 +12,7 @@
  *     --origin-c https://aidmesh-shelter.pages.dev
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -71,6 +71,7 @@ export function applyOriginConfiguration({ originA, originB, originC }) {
   manifestA.brand.url = a;
   manifestA.allowed_peers = [b, c];
   writeJson('origin-a-concierge/agent-manifest.json', manifestA);
+  writeJson('origin-a-concierge/.well-known/agent-manifest.json', manifestA);
 
   const nsA = readJson('origin-a-concierge/.well-known/nsdeploy.json');
   nsA.site_url = `${a}/`;
@@ -87,6 +88,7 @@ export function applyOriginConfiguration({ originA, originB, originC }) {
   manifestB.brand.url = b;
   manifestB.allowed_peers = [a];
   writeJson('origin-b-clinic-peer/agent-manifest.json', manifestB);
+  writeJson('origin-b-clinic-peer/.well-known/agent-manifest.json', manifestB);
 
   const nsB = readJson('origin-b-clinic-peer/.well-known/nsdeploy.json');
   nsB.site_url = `${b}/`;
@@ -97,6 +99,7 @@ export function applyOriginConfiguration({ originA, originB, originC }) {
   manifestC.brand.url = c;
   manifestC.allowed_peers = [a];
   writeJson('origin-c-shelter-peer/agent-manifest.json', manifestC);
+  writeJson('origin-c-shelter-peer/.well-known/agent-manifest.json', manifestC);
 
   const nsC = readJson('origin-c-shelter-peer/.well-known/nsdeploy.json');
   nsC.site_url = `${c}/`;
@@ -129,6 +132,23 @@ export function checkOriginConsistency() {
   }
   if (normalizeOrigin(linksA.clinic_peer) !== urlB || normalizeOrigin(linksA.shelter_peer) !== urlC) {
     throw new Error('Origin A links.json destinations do not match Origin B & C URLs');
+  }
+  for (const dir of ['origin-a-concierge', 'origin-b-clinic-peer', 'origin-c-shelter-peer']) {
+    const wkPath = join(ROOT, dir, '.well-known', 'agent-manifest.json');
+    if (!existsSync(wkPath)) {
+      throw new Error(`Missing .well-known/agent-manifest.json in ${dir}`);
+    }
+    const rootRaw = readFileSync(join(ROOT, dir, 'agent-manifest.json'), 'utf-8');
+    const wkRaw = readFileSync(wkPath, 'utf-8');
+    if (rootRaw !== wkRaw) {
+      throw new Error(`${dir}/.well-known/agent-manifest.json is out of sync with agent-manifest.json`);
+    }
+    const bridgeHtml = readFileSync(join(ROOT, dir, 'bridge', 'action-bridge.html'), 'utf-8');
+    for (const expectedOrigin of [urlA, urlB, urlC]) {
+      if (!bridgeHtml.includes(`'${expectedOrigin}'`)) {
+        throw new Error(`${dir}/bridge/action-bridge.html ALLOWED_ORIGINS missing ${expectedOrigin}`);
+      }
+    }
   }
   return { originA: urlA, originB: urlB, originC: urlC };
 }
