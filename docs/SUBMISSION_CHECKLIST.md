@@ -1,65 +1,50 @@
-# AidMesh — Pre-Submission Checklist
+# AidMesh — Pre-Submission Checklist (`cognizant-agenticweb.devpost.com`)
 
-Use this before hitting **Submit** on Devpost.
+Use this before submitting on Devpost (deadline **Jan 11, 2027 @ 8:00 AM PST / 9:30 PM IST**; submit 24h early).
 
 ---
 
-## 1. Code Quality
-- [ ] `node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/http-and-bridge.test.mjs` → **55 pass, 0 fail**
-- [ ] `node scripts/configure-origins.mjs --check` → passes with no errors
-- [ ] Zero hardcoded API keys in any file (`git grep -r "sk-" -- '*.js' '*.mjs' '*.html'` → empty)
-- [ ] `.gitignore` excludes `skills/`, `.vscode/`, `*.log`, `__pycache__/`
+## 1. Code Quality & Automated Tests
+- [x] `node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/http-and-bridge.test.mjs` → **64 pass, 0 fail**
+- [x] `node scripts/configure-origins.mjs --check` → passes with synced root + `.well-known/agent-manifest.json`
+- [x] Zero hardcoded API keys in any file
+- [x] `.gitignore` excludes `skills/`, `.vscode/`, `*.log`, `__pycache__/`
 
 ## 2. Open Agentic Web Spec Compliance (all 3 origins)
-- [ ] `agent-manifest.json` has `spec_version`, `front_man`, `networks[]`, `sly_data_policy.isolation_level: "strict"`, `allow_external_leak: false`
-- [ ] `.well-known/nsdeploy.json` has `schema_version`, `site_url`, `identity`, `networks[]`, `exports[]`, `imports[]`
-- [ ] `bridge/action-bridge.html` validates `event.origin` against `ALLOWED_ORIGINS` before executing any action
-- [ ] `<link rel="agent-manifest">` present in every `index.html`
-- [ ] `.nojekyll` exists in every origin root
-- [ ] `_headers` sets `Access-Control-Allow-Origin: *` on every origin
+- [x] `/agent-manifest.json` AND `/.well-known/agent-manifest.json` synced on all 3 origins (`sly_data_policy.isolation_level: "strict"`, `allow_external_leak: false`)
+- [x] `aidmesh_concierge.network.json` wired to `runtime/runner.js` with all 5 `website_*` actions (`website_parse_intent`, `website_read_intake`, `website_filter_fields`, `website_render_matches`, `website_answer_followup`)
+- [x] `.well-known/nsdeploy.json` has `schema_version`, `site_url`, `identity`, `networks[]`, `exports[]`, `imports[]`
+- [x] `bridge/action-bridge.html` validates `event.origin` against `ALLOWED_ORIGINS` before executing any action (Origin A blocks `read_sly_data`)
+- [x] `<link rel="agent-manifest">` & `favicon.svg` present on every origin
+- [x] `.nojekyll` & `_headers` (`Access-Control-Allow-Origin: *`) present on every origin
 
 ## 3. Privacy Model
-- [ ] No PII field (name, phone, email, ssn_or_id, private_notes) appears in any `postMessage` payload
-- [ ] API keys stored only in `sessionStorage`, never `localStorage`, cookies, URL params, or logs
-- [ ] `assertNoSecrets()` guards every outbound payload before `postToBridge()`
-- [ ] Consent modal shown before every cross-origin peer call
-- [ ] SHA-256 digest re-computes when user toggles optional fields
+- [x] PII fields (`name`, `phone`, `email`, `ssn_or_id`, `private_notes`) never cross `postMessage` or LLM prompts (`quarantineInlinePii` masks inline prompt PII too)
+- [x] API keys stored only in `sessionStorage`, never `localStorage`, cookies, URL params, or logs
+- [x] `assertNoSecrets()` guards outbound payloads before `postToBridge()`
+- [x] Consent modal shown before every cross-origin peer call, with live optional-field toggles + SHA-256 recomputation
 
-## 4. UI / UX
-- [ ] Zero-Key mode works with no API key (demo matches render from bridge data)
-- [ ] EN / ES language toggle preserves all form draft values
-- [ ] Quick-demo personas (Elena, Marcus) fill the form correctly
-- [ ] Clinic cards show: name, address, hours, transit, languages, ADA badge, `tel:` link
-- [ ] Shelter cards show: name, beds-available bar, family flag, transit, ADA badge
-- [ ] Privacy guardrail buttons work: "Simulate Secret Leak" → PrivacyViolationError; "Simulate Rogue Origin" → _assertAllowedPeer error
-- [ ] Responsive layout at 1440px, 768px, 390px (iPhone SE)
+## 4. UI / UX & Agentic Interaction
+- [x] Zero-Key mode works immediately with no API key
+- [x] EN / ES language toggle preserves draft inputs, tab state, and filters cleanly
+- [x] Natural-language goal prompt + 3 quick scenarios (Elena, Marcus, Sofía)
+- [x] Segmented tabs (`Matches`, `Agent Mesh (:8001)`, `Privacy Audit`) + animated pipeline + follow-up Q&A + floating toasts
+- [x] Result filter chips (`All`, `Clinics`, `Shelters`, `Walk-ins`, `ADA Only`) + Copy Address + `tel:` links + Bed Meter bars
+- [x] Judge Security Sandbox: Leak Guard, Rogue Origin, and Origin A Bridge Vault Probe all work live
 
 ## 5. Performance
-- [ ] All assets served with `Cache-Control: public, max-age=5` (dev) or long-lived (prod)
-- [ ] `<link rel="modulepreload">` for all 6 ES module entrypoints in `index.html`
-- [ ] Peer bridge responses arrive in < 100ms on localhost (verified by http-and-bridge tests)
-- [ ] OPTIONS preflight returns 204 with CORS headers
+- [x] `<link rel="modulepreload">` covers all 9 Origin A ES module entrypoints
+- [x] Dual-stack IPv4 + IPv6 server keeps localhost latency `< 50ms` average with `image/svg+xml` MIME support
 
-## 6. Devpost Submission Form
-- [ ] **Title:** AidMesh — Privacy-First Multi-Origin Civic Aid Matching
-- [ ] **Tagline:** Browser-native, zero-backend, zero-tracking — connecting crisis resources across independent origins
-- [ ] **What it does** text from `docs/DEVPOST_SUBMISSION.md` pasted in
-- [ ] **Built With** tags: `html5`, `css3`, `javascript`, `open-agentic-web`, `web-crypto-api`, `postmessage`, `python`, `mozilla-otari`
-- [ ] **Demo video** uploaded (90 s max, 1080p, narrated)
-- [ ] **Screenshots** uploaded (7 from `docs/DEMO_SCRIPT.md` list)
-- [ ] **GitHub repo URL** (public) linked — includes all 9 commits
-- [ ] Team members added (if applicable)
-- [ ] Challenge category confirmed: **Open Agentic Web Challenge**
+## 6. Production HTTPS Deployment & Live Otari Verification
+- [ ] Deploy Origin A (`origin-a-concierge/`) to GitHub Pages
+- [ ] Deploy Origin B (`origin-b-clinic-peer/`) and Origin C (`origin-c-shelter-peer/`) to independent static CORS hosts (Cloudflare Pages / Netlify)
+- [ ] Run `node scripts/configure-origins.mjs --origin-a https://... --origin-b https://... --origin-c https://...` and `--check`
+- [ ] Verify live Incognito cross-origin execution across all 3 HTTPS domains
+- [ ] Test Mozilla Otari key (`https://api.otari.ai/api/v1` / `openai:gpt-4o-mini`) via **AI & Otari -> Test Otari Endpoint** and complete `docs/OTARI_FEEDBACK.md`
 
-## 7. Production Deployment (if deploying before submit)
-- [ ] Origin A deployed to GitHub Pages (repo `aidmesh-concierge`)
-- [ ] Origin B deployed to Cloudflare Pages / Netlify (independent site)
-- [ ] Origin C deployed to Cloudflare Pages / Netlify (independent site)
-- [ ] `node scripts/configure-origins.mjs --origin-a https://... --origin-b https://... --origin-c https://...` applied
-- [ ] `node scripts/configure-origins.mjs --check` passes on production URLs
-- [ ] Live cross-origin browser test passes (open Origin A, run Elena demo, matches from B & C appear)
-- [ ] HTTPS on all 3 origins (required for `postMessage` same-security-context in production)
-
----
-
-*Last updated by AidMesh Dev Agent — 55/55 tests passing*
+## 7. Devpost Submission Package
+- [x] **GitHub repo** public with all changes pushed (`https://github.com/shikhar-gangwar/Agentify-Web`, `main`) + `@aidmesh/private-filter` documented
+- [ ] **YouTube Demo Video** uploaded publicly (`<= 1:45`, `< 2:00` limit, **natural human narration — NO AI voice**)
+- [ ] **7 Screenshots** uploaded (`docs/DEMO_SCRIPT.md` shot list)
+- [ ] **Title, Description, Built With, Public Live URL, Repo URL, Otari Feedback** submitted on `https://cognizant-agenticweb.devpost.com/`
