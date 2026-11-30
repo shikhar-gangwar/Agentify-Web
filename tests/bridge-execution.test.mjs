@@ -12,12 +12,12 @@ import vm from 'node:vm';
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = resolve(__dirname, '..');
 
-function loadBridgeHarness(originDir, originUrl) {
+function loadBridgeHarness(originDir, originUrl, { onIframePostMessage = null } = {}) {
   const html = readFileSync(join(ROOT, originDir, 'bridge', 'action-bridge.html'), 'utf-8');
   const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
   assert.ok(scriptMatch, `Missing <script> tag in ${originDir}/bridge/action-bridge.html`);
 
-  let messageListener = null;
+  const messageListeners = new Set();
   const warnings = [];
 
   const sandbox = {
@@ -31,6 +31,8 @@ function loadBridgeHarness(originDir, originUrl) {
     Object,
     JSON,
     Math,
+    setTimeout,
+    clearTimeout,
     performance: { now: () => Date.now() },
     console: {
       warn: (...args) => warnings.push(args.join(' ')),
@@ -47,11 +49,64 @@ function loadBridgeHarness(originDir, originUrl) {
         json: async () => JSON.parse(raw),
       };
     },
+    document: {
+      body: {
+        appendChild: (el) => {
+          if (typeof onIframePostMessage !== 'function') {
+            if (typeof el._triggerError === 'function') {
+              queueMicrotask(() => el._triggerError());
+            }
+          } else if (typeof el._triggerLoad === 'function') {
+            queueMicrotask(() => el._triggerLoad());
+          }
+        },
+      },
+      createElement: () => {
+        const listeners = {};
+        const iframe = {
+          src: '',
+          style: {},
+          isConnected: true,
+          setAttribute: () => {},
+          remove: () => { iframe.isConnected = false; },
+          addEventListener: (ev, fn) => { listeners[ev] = fn; },
+          _triggerLoad: () => { if (listeners.load) listeners.load(); },
+          _triggerError: () => { if (listeners.error) listeners.error(); },
+          contentWindow: {
+            postMessage: async (msg, targetOrigin) => {
+              if (typeof onIframePostMessage === 'function') {
+                const replies = await onIframePostMessage({
+                  src: iframe.src,
+                  msg,
+                  targetOrigin,
+                  senderOrigin: originUrl,
+                });
+                for (const reply of replies || []) {
+                  for (const fn of [...messageListeners]) {
+                    await fn({
+                      origin: new URL(iframe.src).origin,
+                      source: iframe.contentWindow,
+                      data: reply.msg,
+                    });
+                  }
+                }
+              }
+            },
+          },
+        };
+        return iframe;
+      },
+    },
     window: {
       location: { origin: originUrl },
       addEventListener: (eventName, fn) => {
         if (eventName === 'message') {
-          messageListener = fn;
+          messageListeners.add(fn);
+        }
+      },
+      removeEventListener: (eventName, fn) => {
+        if (eventName === 'message') {
+          messageListeners.delete(fn);
         }
       },
     },
@@ -59,11 +114,11 @@ function loadBridgeHarness(originDir, originUrl) {
 
   vm.createContext(sandbox);
   vm.runInContext(scriptMatch[1], sandbox);
-  assert.strictEqual(typeof messageListener, 'function', `Bridge ${originDir} did not register message listener`);
+  assert.ok(messageListeners.size >= 1, `Bridge ${originDir} did not register message listener`);
 
   async function dispatch(data, senderOrigin = 'http://localhost:8001') {
     const replies = [];
-    await messageListener({
+    const ev = {
       origin: senderOrigin,
       data,
       source: {
@@ -71,7 +126,10 @@ function loadBridgeHarness(originDir, originUrl) {
           replies.push({ msg, targetOrigin });
         },
       },
-    });
+    };
+    for (const fn of [...messageListeners]) {
+      await fn(ev);
+    }
     return replies;
   }
 
@@ -224,5 +282,63 @@ describe('Cross-origin action-bridge.html execution suite', () => {
       'https://untrusted.example'
     );
     assert.strictEqual(rogueReplies.length, 0);
+  });
+
+  it('Origin B executes max_hop_depth=1 non-PII B→C lookup on Origin C and blocks depth recursion', async () => {
+    const bridgeC = loadBridgeHarness('origin-c-shelter-peer', 'http://localhost:8003');
+    let forwardedToC = null;
+
+    const bridgeB = loadBridgeHarness('origin-b-clinic-peer', 'http://localhost:8002', {
+      onIframePostMessage: async ({ src, msg, targetOrigin, senderOrigin }) => {
+        assert.strictEqual(src, 'http://localhost:8003/bridge/action-bridge.html');
+        assert.strictEqual(targetOrigin, 'http://localhost:8003');
+        assert.strictEqual(senderOrigin, 'http://localhost:8002');
+        forwardedToC = msg.payload;
+        return await bridgeC.dispatch(msg, senderOrigin);
+      },
+    });
+
+    const [reply] = await bridgeB.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-bc-hop',
+      action: 'lookup_clinics',
+      payload: {
+        city: 'Portland',
+        age: 34,
+        uninsured: true,
+        language: 'Spanish',
+        ada_required: true,
+        family_household: true,
+      },
+    });
+
+    const hop = reply.msg.result.colocated_shelter_hop;
+    assert.ok(hop && hop.performed === true);
+    assert.strictEqual(hop.from_origin, 'http://localhost:8002');
+    assert.strictEqual(hop.to_origin, 'http://localhost:8003');
+    assert.strictEqual(hop.max_hop_depth, 1);
+    assert.strictEqual(hop.hop_depth, 1);
+    assert.deepStrictEqual(hop.forwarded_fields.sort(), ['ada_required', 'city', 'language']);
+    assert.strictEqual(forwardedToC.age, undefined);
+    assert.strictEqual(forwardedToC.uninsured, undefined);
+    assert.strictEqual(forwardedToC.family_household, undefined);
+    assert.ok(hop.shelters_found.some((s) => s.name === 'Family Haven Shelter'));
+    assert.ok(reply.msg.result.matches[0].colocated_shelter);
+
+    // Recursion guard: hop_depth >= 1 does not trigger another hop
+    const [noRecurseReply] = await bridgeB.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-bc-depth1',
+      action: 'lookup_clinics',
+      payload: { city: 'Portland', hop_depth: 1 },
+    });
+    assert.strictEqual(noRecurseReply.msg.result.colocated_shelter_hop, null);
+
+    // Origin C rejects hop_depth > 1 directly
+    const [cRejectReply] = await bridgeC.dispatch(
+      { type: 'nsdeploy-actions-v1', requestId: 'req-c-depth2', action: 'lookup_shelters', payload: { city: 'Portland', hop_depth: 2 } },
+      'http://localhost:8002'
+    );
+    assert.match(cRejectReply.msg.result.error, /Max hop depth/i);
   });
 });

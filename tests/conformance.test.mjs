@@ -179,6 +179,21 @@ describe('JSON validity, zero dangling refs & origin consistency', () => {
     const result = checkOriginConsistency();
     assert.ok(result.originA && result.originB && result.originC);
   });
+
+  it('Origin B and C manifests, links, and network declare max_hop_depth=1 multi-hop policy', () => {
+    const manifestB = readJSON(originPath('origin-b-clinic-peer', 'agent-manifest.json'));
+    const manifestC = readJSON(originPath('origin-c-shelter-peer', 'agent-manifest.json'));
+    const linksB = readJSON(originPath('origin-b-clinic-peer', 'links.json'));
+    const nsB = readJSON(originPath('origin-b-clinic-peer', '.well-known', 'nsdeploy.json'));
+    const netB = readJSON(originPath('origin-b-clinic-peer', 'clinic_eligibility.network.json'));
+
+    assert.strictEqual(manifestB.max_hop_depth, 1);
+    assert.ok(manifestB.allowed_peers.includes(manifestC.brand.url));
+    assert.ok(manifestC.allowed_peers.includes(manifestB.brand.url));
+    assert.strictEqual(new URL(linksB.shelter_peer).origin, manifestC.brand.url);
+    assert.ok(nsB.imports.includes(manifestC.brand.url));
+    assert.ok((netB.agents[0].tools || []).includes('shelter_peer'));
+  });
 });
 
 // ══════════════════════════════════════════════════════════════════

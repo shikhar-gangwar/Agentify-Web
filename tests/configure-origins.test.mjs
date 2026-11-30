@@ -62,8 +62,15 @@ describe('configure-origins.mjs production switch & reset verification', () => {
       assert.strictEqual(links.clinic_peer, 'https://clinic.aidmesh.example/clinic_eligibility');
       assert.strictEqual(links.shelter_peer, 'https://shelter.aidmesh.example/shelter_availability');
 
+      const linksB = JSON.parse(readFileSync(join(tempRoot, 'origin-b-clinic-peer', 'links.json'), 'utf-8'));
+      assert.strictEqual(linksB.shelter_peer, 'https://shelter.aidmesh.example/shelter_availability');
+
       const bridgeB = readFileSync(join(tempRoot, 'origin-b-clinic-peer', 'bridge', 'action-bridge.html'), 'utf-8');
       assert.ok(bridgeB.includes("'https://concierge.aidmesh.example'"));
+      assert.ok(bridgeB.includes("'https://shelter.aidmesh.example'"));
+
+      const bridgeC = readFileSync(join(tempRoot, 'origin-c-shelter-peer', 'bridge', 'action-bridge.html'), 'utf-8');
+      assert.ok(bridgeC.includes("'https://clinic.aidmesh.example'"));
 
       applyOriginConfiguration({
         originA: 'http://localhost:8001',
