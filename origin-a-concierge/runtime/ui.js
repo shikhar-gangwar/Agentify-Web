@@ -1,4 +1,4 @@
-// ui.js – Accessible UI helpers, Consent Card modal, and safe match rendering
+// ui.js – Accessible UI helpers, Consent Card modal, interactive toasts, and safe match rendering
 // SPDX-License-Identifier: Apache-2.0
 
 import { t } from '../lib/i18n.mjs';
@@ -16,32 +16,60 @@ export function escapeHTML(value) {
 export function mountRoot(containerId = 'app') {
   const container = document.getElementById(containerId);
   if (!container) throw new Error(`Container #${containerId} not found`);
-  container.innerHTML = '<div id="aidmesh-root"></div>';
+  container.innerHTML = '<div id="aidmesh-root"></div><div id="aidmesh-toast-stack" class="toast-stack" aria-live="polite"></div>';
   return container.querySelector('#aidmesh-root');
 }
 
-function formatReadableTags(payload) {
-  const labels = {
-    city: 'City',
-    age: 'Age',
-    needs: 'Need',
-    language: 'Language',
-    uninsured: 'Uninsured / Sliding Scale',
-    family_household: 'Family Shelter',
-    ada_required: 'ADA Accessible',
-  };
+export function showToast(message, tone = 'info', durationMs = 3200) {
+  const stack = document.getElementById('aidmesh-toast-stack');
+  if (!stack || !message) return;
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${tone}`;
+  const icons = { ok: '✓', warn: '⚠', error: '✕', info: '🛡️' };
+  toast.innerHTML = `<span class="toast-icon" aria-hidden="true">${icons[tone] || '🛡️'}</span><span>${escapeHTML(message)}</span>`;
+  stack.appendChild(toast);
+  requestAnimationFrame(() => toast.classList.add('toast-visible'));
+  setTimeout(() => {
+    toast.classList.remove('toast-visible');
+    toast.classList.add('toast-leaving');
+    setTimeout(() => toast.remove(), 260);
+  }, durationMs);
+}
+
+function formatReadableTags(payload, lang = 'en') {
+  const labels = lang === 'es'
+    ? {
+        city: 'Ciudad',
+        age: 'Edad',
+        needs: 'Ayuda',
+        language: 'Idioma',
+        uninsured: 'Sin seguro',
+        family_household: 'Familia',
+        ada_required: 'Acceso ADA',
+      }
+    : {
+        city: 'City',
+        age: 'Age',
+        needs: 'Need',
+        language: 'Language',
+        uninsured: 'Uninsured / Sliding Scale',
+        family_household: 'Family Shelter',
+        ada_required: 'ADA Accessible',
+      };
+  const yesLabel = lang === 'es' ? 'Sí' : 'Yes';
   return Object.entries(payload)
     .filter(([, v]) => v !== false && v !== '' && v !== undefined)
     .map(([k, v]) => {
       const label = labels[k] || k;
-      const display = v === true ? 'Yes' : String(v);
+      const display = v === true ? yesLabel : String(v);
       return `<span class="pill pill-info">${escapeHTML(label)}: ${escapeHTML(display)}</span>`;
     })
     .join(' ');
 }
 
 /**
- * Renders an approachable, accessible User Consent Card modal and resolves with the user's decision.
+ * Renders an accessible User Consent Card modal with live optional-field toggles,
+ * keyboard focus trap, and live SHA-256 recomputation.
  */
 export function renderConsentModal({
   lang = 'en',
@@ -61,7 +89,7 @@ export function renderConsentModal({
     backdrop.className = 'consent-backdrop';
 
     const selectableFields = Object.keys(sanitizedPayload).filter(
-      (k) => !requiredFields.includes(k)
+      (k) => !requiredFields.includes(k) && sanitizedPayload[k] !== false
     );
 
     const targetsHtml = targets
@@ -119,7 +147,7 @@ export function renderConsentModal({
           <div class="consent-columns">
             <div class="consent-section consent-card-box">
               <div class="consent-section-label">${escapeHTML(t(lang, 'consentSharedLabel'))}</div>
-              <div class="shared-tag-list" id="consent-readable-tags">${formatReadableTags(workingPayload)}</div>
+              <div class="shared-tag-list" id="consent-readable-tags">${formatReadableTags(workingPayload, lang)}</div>
             </div>
             <div class="consent-section consent-card-box consent-card-locked">
               <div class="consent-section-label">${escapeHTML(t(lang, 'consentLockedLabel'))}</div>
@@ -149,18 +177,46 @@ export function renderConsentModal({
       </div>
     `;
 
+    function getFocusable() {
+      return Array.from(
+        backdrop.querySelectorAll(
+          'button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => !el.disabled && el.offsetParent !== null);
+    }
+
+    let settled = false;
     function cleanup(result) {
+      if (settled) return;
+      settled = true;
       document.removeEventListener('keydown', onKeyDown);
-      backdrop.remove();
-      if (previousFocus && typeof previousFocus.focus === 'function') {
-        previousFocus.focus();
-      }
-      resolve(result);
+      backdrop.classList.add('consent-closing');
+      setTimeout(() => {
+        backdrop.remove();
+        if (previousFocus && typeof previousFocus.focus === 'function') {
+          previousFocus.focus();
+        }
+        resolve(result);
+      }, 140);
     }
 
     function onKeyDown(e) {
       if (e.key === 'Escape') {
         cleanup({ approved: false, approvedPayload: null, sha256: null });
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusable = getFocusable();
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     }
 
@@ -188,7 +244,7 @@ export function renderConsentModal({
         const readableEl = backdrop.querySelector('#consent-readable-tags');
         const previewEl = backdrop.querySelector('#consent-payload-preview');
         const digestEl = backdrop.querySelector('#consent-digest-preview');
-        if (readableEl) readableEl.innerHTML = formatReadableTags(workingPayload);
+        if (readableEl) readableEl.innerHTML = formatReadableTags(workingPayload, lang);
         if (previewEl) previewEl.textContent = JSON.stringify(workingPayload, null, 2);
         if (typeof onRecomputeDigest === 'function') {
           workingDigest = await onRecomputeDigest(workingPayload);
@@ -217,7 +273,7 @@ export function renderConsentModal({
 
 /**
  * Safely renders matched clinic and shelter cards into #match-list with transit,
- * spoken languages, ADA accessibility, open-bed ratios, and callable phone links.
+ * spoken languages, ADA accessibility, open-bed meters, callable links, and copy buttons.
  */
 export function renderMatches(matches = [], { containerId = 'match-list', lang = 'en' } = {}) {
   const target = document.getElementById(containerId);
@@ -241,7 +297,10 @@ export function renderMatches(matches = [], { containerId = 'match-list', lang =
         ? (lang === 'es' ? 'Refugio de Emergencia' : 'Emergency Shelter')
         : (lang === 'es' ? 'Clínica Gratuita' : 'Free Clinic');
       const eligibilityClass = m.eligible === false ? 'pill-warn' : 'pill-ok';
-      const eligibilityLabel = m.eligibility_note || (m.eligible === false ? 'Check eligibility policy' : 'Eligible');
+      const fallbackNote = m.eligible === false
+        ? (lang === 'es' ? 'Revisar requisitos' : 'Check eligibility policy')
+        : (lang === 'es' ? 'Elegible' : 'Eligible');
+      const eligibilityLabel = m.eligibility_note || fallbackNote;
 
       let bedBarHtml = '';
       if (kind === 'shelter' && m.beds_total) {
@@ -249,7 +308,7 @@ export function renderMatches(matches = [], { containerId = 'match-list', lang =
         bedBarHtml = `
           <div class="bed-meter" aria-label="${escapeHTML(m.beds_available)} of ${escapeHTML(m.beds_total)} beds open">
             <div class="bed-meter-track"><div class="bed-meter-fill" style="width:${pct}%"></div></div>
-            <span class="bed-meter-text">🛏️ <strong>${escapeHTML(m.beds_available)}</strong> / ${escapeHTML(m.beds_total)} beds open</span>
+            <span class="bed-meter-text">🛏️ <strong>${escapeHTML(m.beds_available)}</strong> / ${escapeHTML(m.beds_total)} ${escapeHTML(t(lang, 'bedsOpenText'))}</span>
           </div>`;
       }
 
@@ -262,18 +321,20 @@ export function renderMatches(matches = [], { containerId = 'match-list', lang =
         : '';
 
       const adaChip = m.ada_accessible
-        ? '<span class="meta-chip">♿ ADA Accessible</span>'
+        ? `<span class="meta-chip">♿ ${escapeHTML(t(lang, 'adaBadge'))}</span>`
         : '';
 
       const phoneHref = m.contact ? `tel:${String(m.contact).replace(/[^\d+]/g, '')}` : '';
+      const fullAddr = m.address || m.city || '';
 
       return `
         <article class="match-card match-card-${kind}">
           <div class="match-card-header">
             <div>
               <div class="match-badges-row">
-                <span class="pill ${kind === 'shelter' ? 'pill-shelter' : 'pill-clinic'}">${kindLabel}</span>
-                ${m.walk_in ? '<span class="pill pill-muted">Walk-ins Welcome</span>' : ''}
+                <span class="pill ${kind === 'shelter' ? 'pill-shelter' : 'pill-clinic'}">${escapeHTML(kindLabel)}</span>
+                ${m.walk_in ? `<span class="pill pill-muted">${escapeHTML(t(lang, 'walkInBadge'))}</span>` : ''}
+                ${m.peer_origin ? `<span class="peer-origin-tag">via ${escapeHTML(m.peer_origin)}</span>` : ''}
               </div>
               <h3>${escapeHTML(m.name || 'Aid Resource')}</h3>
             </div>
@@ -286,12 +347,37 @@ export function renderMatches(matches = [], { containerId = 'match-list', lang =
             ${langChip}
             ${adaChip}
           </div>
-          <p class="match-address">📍 ${escapeHTML(m.address || m.city || '')}</p>
-          ${m.transit ? `<p class="match-transit">🚆 ${escapeHTML(m.transit)}</p>` : ''}
-          ${m.contact ? `<p class="match-contact">📞 <a href="${escapeHTML(phoneHref)}">${escapeHTML(m.contact)}</a> <span class="peer-origin-tag">via ${escapeHTML(m.peer_origin || kind)}</span></p>` : ''}
+          <div class="match-footer-rows">
+            <div class="match-address-row">
+              <span class="match-address">📍 ${escapeHTML(fullAddr)}</span>
+              ${fullAddr ? `<button type="button" class="btn btn-ghost btn-xs copy-addr-btn" data-copy="${escapeHTML(fullAddr)}">${escapeHTML(t(lang, 'copyAddrBtn'))}</button>` : ''}
+            </div>
+            ${m.transit ? `<p class="match-transit">🚆 ${escapeHTML(m.transit)}</p>` : ''}
+            ${m.contact ? `<p class="match-contact">📞 <a href="${escapeHTML(phoneHref)}">${escapeHTML(m.contact)}</a></p>` : ''}
+          </div>
         </article>`;
     })
     .join('');
+
+  target.querySelectorAll('.copy-addr-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const value = btn.getAttribute('data-copy');
+      if (!value) return;
+      try {
+        await navigator.clipboard.writeText(value);
+        const orig = btn.textContent;
+        btn.textContent = `✓ ${t(lang, 'copiedText')}`;
+        btn.classList.add('copy-done');
+        showToast(`${t(lang, 'copiedText')}: ${value}`, 'ok', 2200);
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('copy-done');
+        }, 1600);
+      } catch {
+        showToast(value, 'info', 2500);
+      }
+    });
+  });
 
   return matches.length;
 }
