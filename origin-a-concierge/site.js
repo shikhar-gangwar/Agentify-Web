@@ -225,3 +225,363 @@ function restoreDraftValues(draft) {
   updatePrivateCountBadge();
 }
 
+// ── 4. Shell Rendering ───────────────────────────────────────────────────────
+function renderShell() {
+  const draft = captureDraftValues();
+  const lang = state.lang;
+  document.documentElement.lang = lang;
+
+  root.innerHTML = `
+    <header class="topbar">
+      <div class="brand-title-row">
+        <div class="brand-emblem" aria-hidden="true">🛡️</div>
+        <div>
+          <h1>${escapeHTML(t(lang, 'brandTitle'))}</h1>
+          <p class="tagline">${escapeHTML(t(lang, 'tagline'))}</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button type="button" class="mesh-toggle-pill" id="mesh-toggle-btn" aria-expanded="${state.peerDrawerOpen}" aria-controls="peer-drawer">
+          <span class="dot dot-on" id="header-mesh-dot"></span>
+          <span id="header-mesh-label">${escapeHTML(t(lang, 'meshPillPrefix'))}</span>
+        </button>
+        <span class="pill pill-privacy" id="privacy-badge">🔒 ${escapeHTML(t(lang, 'privacyBadge'))}</span>
+        <span class="pill pill-mode" id="mode-badge">⚡ ${escapeHTML(t(lang, 'modeZeroKey'))}</span>
+        <div class="lang-switch" role="group" aria-label="Language switcher">
+          <button type="button" class="lang-btn ${lang === 'en' ? 'active' : ''}" data-lang="en">EN</button>
+          <button type="button" class="lang-btn ${lang === 'es' ? 'active' : ''}" data-lang="es">ES</button>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="byok-toggle-btn" aria-expanded="${state.byokDrawerOpen}" aria-controls="byok-drawer">
+          ${escapeHTML(t(lang, 'byokBtn'))}
+        </button>
+      </div>
+    </header>
+
+    <section class="drawer-panel ${state.peerDrawerOpen ? '' : 'hidden'}" id="peer-drawer" aria-label="${escapeHTML(t(lang, 'discoveryLabel'))}">
+      <div class="drawer-head">
+        <div>
+          <h2>${escapeHTML(t(lang, 'discoveryLabel'))} <span id="discovery-latency" class="latency-badge"></span></h2>
+          <p>/.well-known/agent-manifest.json &middot; /.well-known/nsdeploy.json &middot; bridge/action-bridge.html</p>
+        </div>
+        <div class="drawer-actions">
+          <button type="button" class="btn btn-link btn-sm" id="refresh-peers-btn">${escapeHTML(t(lang, 'refreshBtn'))}</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="peer-close-btn">${escapeHTML(t(lang, 'closeBtn'))}</button>
+        </div>
+      </div>
+      <div class="peer-grid" id="peer-status-grid">
+        <div class="peer-chip muted">Checking origins...</div>
+      </div>
+    </section>
+
+    <section class="drawer-panel drawer-byok ${state.byokDrawerOpen ? '' : 'hidden'}" id="byok-drawer" aria-label="Optional Bring Your Own Key configuration">
+      <div class="drawer-head">
+        <div>
+          <h2>${escapeHTML(t(lang, 'byokHeading'))}</h2>
+          <p>${escapeHTML(t(lang, 'byokHint'))}</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="byok-close-btn">${escapeHTML(t(lang, 'closeBtn'))}</button>
+      </div>
+      <form class="drawer-form" id="byok-form" autocomplete="off">
+        <label>
+          LLM Router Endpoint
+          <input id="byok-endpoint" type="url" autocomplete="off" placeholder="https://api.otari.ai/api/v1" />
+        </label>
+        <label>
+          Model (Otari provider:model)
+          <input id="byok-model" type="text" autocomplete="off" placeholder="openai:gpt-4o-mini" />
+        </label>
+        <label>
+          API Key (sessionStorage only)
+          <input id="byok-key" type="password" autocomplete="new-password" placeholder="otari_... or sk-..." />
+        </label>
+      </form>
+      <div class="model-presets">
+        <span class="muted" style="font-size:0.74rem;font-weight:700;">Presets:</span>
+        <button type="button" class="btn btn-chip preset-model-btn" data-model="openai:gpt-4o-mini">openai:gpt-4o-mini</button>
+        <button type="button" class="btn btn-chip preset-model-btn" data-model="anthropic:claude-3-5-sonnet">anthropic:claude-3-5-sonnet</button>
+        <button type="button" class="btn btn-chip preset-model-btn" data-model="meta-llama/Llama-3.1-8B-Instruct">Llama-3.1-8B</button>
+        <button type="button" class="btn btn-chip preset-model-btn" data-model="gpt-4o-mini">gpt-4o-mini</button>
+      </div>
+      <div class="drawer-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="byok-save-btn">${escapeHTML(t(lang, 'saveKeyBtn'))}</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="byok-test-btn">${escapeHTML(t(lang, 'testKeyBtn'))}</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="byok-clear-btn">${escapeHTML(t(lang, 'clearKeyBtn'))}</button>
+        <span id="byok-test-status" class="muted" style="font-size:0.78rem;"></span>
+      </div>
+    </section>
+
+    <main class="workspace-grid">
+      <section class="panel intake-panel" aria-labelledby="intake-heading">
+        <div class="ask-card">
+          <div class="ask-eyebrow">
+            <span>✨ ${escapeHTML(t(lang, 'askEyebrow'))}</span>
+            <span class="pill pill-clinic">website_parse_intent</span>
+          </div>
+          <div class="ask-input-wrap">
+            <textarea id="ask-prompt-input" class="ask-textarea" rows="2" placeholder="${escapeHTML(t(lang, 'askPlaceholder'))}"></textarea>
+            <div class="ask-actions">
+              <span class="ask-hint">${escapeHTML(t(lang, 'askHint'))}</span>
+              <button type="button" class="btn btn-primary btn-sm" id="ask-parse-btn">${escapeHTML(t(lang, 'askBtn'))}</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="demo-bar">
+          <div class="demo-bar-top">
+            <span class="demo-bar-label">${escapeHTML(t(lang, 'demoTitle'))}</span>
+            <button type="button" class="btn btn-ghost btn-xs" id="wipe-btn">${escapeHTML(t(lang, 'wipeBtn'))}</button>
+          </div>
+          <div class="demo-bar-actions">
+            <button type="button" class="btn btn-chip" id="demo-elena-btn">${escapeHTML(t(lang, 'demoElena'))}</button>
+            <button type="button" class="btn btn-chip" id="demo-marcus-btn">${escapeHTML(t(lang, 'demoMarcus'))}</button>
+            <button type="button" class="btn btn-chip" id="demo-sofia-btn">${escapeHTML(t(lang, 'demoSofia'))}</button>
+          </div>
+        </div>
+
+        <form id="intake-form" novalidate>
+          <div class="form-step">
+            <div class="step-label" id="intake-heading"><span class="step-num">1</span>${escapeHTML(t(lang, 'step1Title'))}</div>
+            <div class="needs-grid" role="radiogroup" aria-labelledby="intake-heading">
+              <label class="need-option">
+                <input type="radio" name="needs" value="both" checked />
+                <span class="need-card">
+                  <span class="need-icon" aria-hidden="true">🏥 🏠</span>
+                  <span class="need-title">${escapeHTML(t(lang, 'needBoth'))}</span>
+                </span>
+              </label>
+              <label class="need-option">
+                <input type="radio" name="needs" value="clinic" />
+                <span class="need-card">
+                  <span class="need-icon" aria-hidden="true">🩺</span>
+                  <span class="need-title">${escapeHTML(t(lang, 'needClinic'))}</span>
+                </span>
+              </label>
+              <label class="need-option">
+                <input type="radio" name="needs" value="shelter" />
+                <span class="need-card">
+                  <span class="need-icon" aria-hidden="true">🛏️</span>
+                  <span class="need-title">${escapeHTML(t(lang, 'needShelter'))}</span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-step">
+            <div class="step-label"><span class="step-num">2</span>${escapeHTML(t(lang, 'step2Title'))}</div>
+            <label for="field-city">
+              ${escapeHTML(t(lang, 'cityLabel'))}
+              <input id="field-city" name="city" required placeholder="${escapeHTML(t(lang, 'cityPlaceholder'))}" />
+            </label>
+            <div class="city-chips" aria-label="Quick city options">
+              ${QUICK_CITIES.map((city) => `<button type="button" class="city-chip" data-city="${escapeHTML(city)}">${escapeHTML(city)}</button>`).join('')}
+            </div>
+
+            <div class="form-row-2">
+              <label for="field-age">
+                ${escapeHTML(t(lang, 'ageLabel'))}
+                <input id="field-age" name="age" type="number" min="0" max="120" placeholder="34" />
+              </label>
+              <label for="field-language">
+                ${escapeHTML(t(lang, 'langLabel'))}
+                <select id="field-language" name="language">
+                  <option value="">${escapeHTML(t(lang, 'anyLang'))}</option>
+                  <option value="English">English</option>
+                  <option value="Spanish">Español / Spanish</option>
+                  <option value="Mandarin">Mandarin</option>
+                  <option value="Vietnamese">Vietnamese</option>
+                  <option value="Somali">Somali</option>
+                  <option value="Polish">Polish</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="switch-list">
+              <label class="switch-row">
+                <span>${escapeHTML(t(lang, 'uninsuredLabel'))}</span>
+                <input type="checkbox" name="uninsured" checked />
+              </label>
+              <label class="switch-row">
+                <span>${escapeHTML(t(lang, 'familyLabel'))}</span>
+                <input type="checkbox" name="family_household" />
+              </label>
+              <label class="switch-row">
+                <span>${escapeHTML(t(lang, 'adaLabel'))}</span>
+                <input type="checkbox" name="ada_required" />
+              </label>
+            </div>
+          </div>
+
+          <details class="private-details" id="private-details-box">
+            <summary>
+              <span>🔒 ${escapeHTML(t(lang, 'step3Summary'))}</span>
+              <span class="pill pill-locked hidden" id="local-count-pill"></span>
+            </summary>
+            <p class="private-hint">${escapeHTML(t(lang, 'step3Hint'))}</p>
+            <div class="form-row-2">
+              <label for="field-name">
+                ${escapeHTML(t(lang, 'nameLabel'))}
+                <input id="field-name" name="name" autocomplete="off" placeholder="Elena Morales" />
+              </label>
+              <label for="field-phone">
+                ${escapeHTML(t(lang, 'phoneLabel'))}
+                <input id="field-phone" name="phone" autocomplete="off" placeholder="503-555-0192" />
+              </label>
+            </div>
+            <div class="form-row-2">
+              <label for="field-email">
+                ${escapeHTML(t(lang, 'emailLabel'))}
+                <input id="field-email" name="email" autocomplete="off" placeholder="elena@example.org" />
+              </label>
+              <label for="field-ssn">
+                ${escapeHTML(t(lang, 'ssnLabel'))}
+                <input id="field-ssn" name="ssn_or_id" autocomplete="off" placeholder="123-45-6789" />
+              </label>
+            </div>
+            <label for="field-notes">
+              ${escapeHTML(t(lang, 'notesLabel'))}
+              <textarea id="field-notes" name="private_notes" rows="2" placeholder="${escapeHTML(t(lang, 'notesPlaceholder'))}"></textarea>
+            </label>
+          </details>
+
+          <div class="alert alert-error hidden" id="form-error-banner" role="alert"></div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="submit-btn">
+            ${escapeHTML(t(lang, 'submitBtn'))}
+          </button>
+        </form>
+      </section>
+
+      <div class="right-tabs-shell">
+        <nav class="segmented-tabs" role="tablist" aria-label="AidMesh Concierge Views">
+          <button type="button" role="tab" class="seg-tab ${state.activeTab === 'matches' ? 'active' : ''}" data-tab="matches" aria-selected="${state.activeTab === 'matches'}">
+            <span>${escapeHTML(t(lang, 'tabMatches'))}</span>
+            <span class="tab-badge" id="tab-match-count">${state.lastClinics.length + state.lastShelters.length}</span>
+          </button>
+          <button type="button" role="tab" class="seg-tab ${state.activeTab === 'mesh' ? 'active' : ''}" data-tab="mesh" aria-selected="${state.activeTab === 'mesh'}">
+            <span>${escapeHTML(t(lang, 'tabMesh'))}</span>
+            <span class="tab-badge">3</span>
+          </button>
+          <button type="button" role="tab" class="seg-tab ${state.activeTab === 'audit' ? 'active' : ''}" data-tab="audit" aria-selected="${state.activeTab === 'audit'}">
+            <span>${escapeHTML(t(lang, 'tabAudit'))}</span>
+            <span class="tab-badge" id="tab-audit-count">${state.trace.length}</span>
+          </button>
+        </nav>
+
+        <!-- TAB 1: Matches & Concierge Guidance -->
+        <section class="panel tab-pane ${state.activeTab === 'matches' ? '' : 'hidden'}" id="pane-matches" role="tabpanel" aria-live="polite">
+          <div class="panel-head">
+            <div>
+              <h2>${escapeHTML(t(lang, 'resultsHeading'))}</h2>
+              <p class="panel-subtitle" id="results-subtitle">${escapeHTML(t(lang, 'resultsSubtitleDefault'))}</p>
+            </div>
+            <div class="results-tools">
+              <span class="pill pill-muted hidden" id="digest-pill"></span>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="print-btn">${escapeHTML(t(lang, 'printBtn'))}</button>
+            </div>
+          </div>
+
+          <div id="agent-pipeline" class="agent-pipeline hidden"></div>
+
+          <div id="synthesis-banner" class="synthesis-card hidden"></div>
+
+          <div class="filter-bar hidden" id="result-filter-bar" role="group" aria-label="Filter results">
+            <button type="button" class="filter-chip ${state.activeFilter === 'all' ? 'active' : ''}" data-filter="all">${escapeHTML(t(lang, 'filterAll'))}</button>
+            <button type="button" class="filter-chip ${state.activeFilter === 'clinic' ? 'active' : ''}" data-filter="clinic">${escapeHTML(t(lang, 'filterClinics'))}</button>
+            <button type="button" class="filter-chip ${state.activeFilter === 'shelter' ? 'active' : ''}" data-filter="shelter">${escapeHTML(t(lang, 'filterShelters'))}</button>
+            <button type="button" class="filter-chip ${state.activeFilter === 'walk_in' ? 'active' : ''}" data-filter="walk_in">${escapeHTML(t(lang, 'filterWalkIn'))}</button>
+            <button type="button" class="filter-chip ${state.activeFilter === 'ada' ? 'active' : ''}" data-filter="ada">${escapeHTML(t(lang, 'filterAda'))}</button>
+          </div>
+
+          <div id="match-list" class="match-list">
+            <div class="empty-state">
+              <strong>${escapeHTML(t(lang, 'emptyTitle'))}</strong>
+              <p>${escapeHTML(t(lang, 'emptyBody'))}</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: Live Multi-Origin Agent Mesh (:8001 Neuro-SAN Graph) -->
+        <section class="panel tab-pane ${state.activeTab === 'mesh' ? '' : 'hidden'}" id="pane-mesh" role="tabpanel">
+          <div class="panel-head">
+            <div>
+              <h2>${escapeHTML(t(lang, 'meshHeading'))}</h2>
+              <p class="panel-subtitle">${escapeHTML(t(lang, 'meshSubtitle'))}</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="mesh-refresh-btn">${escapeHTML(t(lang, 'refreshBtn'))}</button>
+          </div>
+
+          <div id="mesh-visualizer"></div>
+        </section>
+
+        <!-- TAB 3: Privacy Verification & Judge Guardrails -->
+        <section class="panel tab-pane ${state.activeTab === 'audit' ? '' : 'hidden'}" id="pane-audit" role="tabpanel">
+          <div class="panel-head">
+            <div>
+              <h2>${escapeHTML(t(lang, 'traceHeading'))}</h2>
+              <p class="panel-subtitle">${escapeHTML(t(lang, 'traceSubtitle'))}</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="clear-trace-btn">${escapeHTML(t(lang, 'clearLog'))}</button>
+          </div>
+
+          <div id="audit-vault-summary"></div>
+
+          <div class="guardrail-bar">
+            <span class="guardrail-label">${escapeHTML(t(lang, 'guardrailTitle'))}</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="test-leak-btn">${escapeHTML(t(lang, 'testLeakBtn'))}</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="test-origin-btn">${escapeHTML(t(lang, 'testOriginBtn'))}</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="test-bridge-vault-btn">${escapeHTML(t(lang, 'testBridgeVaultBtn'))}</button>
+          </div>
+
+          <ol id="trace-list" class="trace-list"></ol>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer-bar">
+      <span>AidMesh &middot; <a href="https://cognizant-agenticweb.devpost.com/" target="_blank" rel="noopener">Cognizant Open Agentic Web Challenge</a> &middot; <a href="https://github.com/shikhar-gangwar/Agentify-Web" target="_blank" rel="noopener">GitHub</a> &middot; Apache-2.0</span>
+      <span>100% browser-executed &middot; <a href="/agent-manifest.json" target="_blank">agent-manifest.json</a> &middot; <a href="/.well-known/agent-manifest.json" target="_blank">.well-known</a> &middot; <a href="/aidmesh_concierge.network.json" target="_blank">network.json</a></span>
+    </footer>
+  `;
+
+  bindEvents();
+  restoreDraftValues(draft);
+  syncByokUI();
+  renderPeerDiscovery();
+  renderPipeline();
+  renderAgentMeshTab();
+  renderAuditVaultSummary();
+  renderTraceList();
+
+  if (state.lastDigest) {
+    applyMatchFilter();
+    if (state.lastSynthesis?.mode === 'zero-key') {
+      state.lastSynthesis = deterministicSynthesize({
+        query: state.lastOutboundPayload || {},
+        clinics: state.lastClinics,
+        shelters: state.lastShelters,
+        lang: state.lang,
+      });
+    }
+    renderSynthesis(state.lastSynthesis);
+    if (draft?.followupPrompt) {
+      const fEl = document.getElementById('followup-input');
+      if (fEl) fEl.value = draft.followupPrompt;
+    }
+    const totalMatches = state.lastClinics.length + state.lastShelters.length;
+    document.getElementById('result-filter-bar')?.classList.toggle('hidden', totalMatches === 0);
+    const digestPill = document.getElementById('digest-pill');
+    if (digestPill) {
+      digestPill.textContent = `Audit ${state.lastDigest.slice(0, 8)}...`;
+      digestPill.classList.remove('hidden');
+    }
+    document.getElementById('print-btn')?.classList.remove('hidden');
+    const resultsSub = document.getElementById('results-subtitle');
+    if (resultsSub && state.lastBridgeMs !== null) {
+      resultsSub.textContent = state.lang === 'es'
+        ? `${state.lastClinics.length} clínica(s) y ${state.lastShelters.length} refugio(s) encontrados en ${state.lastBridgeMs}ms.`
+        : `Found ${state.lastClinics.length} clinic(s) and ${state.lastShelters.length} shelter(s) across independent origins in ${state.lastBridgeMs}ms.`;
+    }
+  }
+}
+
