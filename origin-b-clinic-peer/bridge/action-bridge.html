@@ -4,6 +4,7 @@
 <body>
 <script>
 // action-bridge.html – Cross-origin iframe bridge for Clinic Eligibility Peer
+// Supports optional single-hop (max_hop_depth: 1) non-PII lookup to shelter_peer.
 // Protocol: nsdeploy-actions-v1
 // SPDX-License-Identifier: Apache-2.0
 
@@ -16,6 +17,10 @@ const ALLOWED_ORIGINS = new Set([
   'http://127.0.0.1:8003'
 ]);
 
+const MAX_HOP_DEPTH = 1;
+const HOP_ALLOWED_FIELDS = ['city', 'ada_required', 'language'];
+const hopIframePool = new Map();
+
 function _assertAllowedOrigin(origin) {
   if (!ALLOWED_ORIGINS.has(origin)) {
     throw new Error(`Origin not allowed: ${origin}`);
@@ -24,6 +29,7 @@ function _assertAllowedOrigin(origin) {
 
 const manifestReady = fetch('../agent-manifest.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const networkReady = fetch('../clinic_eligibility.network.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const linksReady = fetch('../links.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 
 const dataReady = fetch('../data/clinics.json')
   .then((r) => {
@@ -42,10 +48,153 @@ function normalizeCityQuery(raw) {
   return cleaned;
 }
 
+function buildNonPiiHopPayload(params = {}) {
+  const hop = {};
+  if (typeof params.city === 'string' && params.city.trim()) {
+    hop.city = params.city.trim();
+  }
+  if (params.ada_required === true || params.ada_required === 'true') {
+    hop.ada_required = true;
+  }
+  if (typeof params.language === 'string' && params.language.trim()) {
+    hop.language = params.language.trim();
+  }
+  return hop;
+}
+
+function invokeHopBridge(bridgeUrl, targetOrigin, action, payload, timeoutMs = 2500) {
+  if (typeof document === 'undefined' || !document.body) {
+    return Promise.reject(new Error('DOM unavailable for cross-origin hop iframe'));
+  }
+
+  let entry = hopIframePool.get(bridgeUrl);
+  if (!entry || !entry.iframe.isConnected) {
+    const iframe = document.createElement('iframe');
+    iframe.src = bridgeUrl;
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.setAttribute('tabindex', '-1');
+    iframe.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden;pointer-events:none;';
+    const readyPromise = new Promise((resolveReady, rejectReady) => {
+      const timer = setTimeout(() => {
+        iframe.remove();
+        hopIframePool.delete(bridgeUrl);
+        rejectReady(new Error(`Hop bridge load timeout: ${bridgeUrl}`));
+      }, timeoutMs);
+      iframe.addEventListener('load', () => { clearTimeout(timer); resolveReady(iframe); }, { once: true });
+      iframe.addEventListener('error', () => { clearTimeout(timer); iframe.remove(); hopIframePool.delete(bridgeUrl); rejectReady(new Error(`Hop bridge load failed: ${bridgeUrl}`)); }, { once: true });
+    });
+    entry = { iframe, readyPromise };
+    hopIframePool.set(bridgeUrl, entry);
+    document.body.appendChild(iframe);
+  }
+
+  const requestId = `hop_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+  return entry.readyPromise.then((iframe) => new Promise((resolveMsg, rejectMsg) => {
+    const timer = setTimeout(() => {
+      window.removeEventListener('message', onMsg);
+      rejectMsg(new Error(`Hop bridge response timeout from ${targetOrigin}`));
+    }, timeoutMs);
+
+    function onMsg(ev) {
+      if (ev.origin !== targetOrigin) return;
+      if (ev.source !== iframe.contentWindow) return;
+      if (!ev.data || ev.data.type !== 'nsdeploy-response') return;
+      if (ev.data.requestId && ev.data.requestId !== requestId) return;
+      clearTimeout(timer);
+      window.removeEventListener('message', onMsg);
+      const out = ev.data.result !== undefined ? ev.data.result : ev.data.payload;
+      if (out && out.error) {
+        rejectMsg(new Error(out.error));
+        return;
+      }
+      resolveMsg(out);
+    }
+
+    window.addEventListener('message', onMsg);
+    iframe.contentWindow.postMessage(
+      { type: 'nsdeploy-actions-v1', requestId, action, payload, params: payload },
+      targetOrigin
+    );
+  }));
+}
+
+async function queryShelterPeerHop(params = {}) {
+  const incomingDepth = Number(params.hop_depth || 0);
+  if (params.include_colocated_shelters === false || incomingDepth >= MAX_HOP_DEPTH) {
+    return null;
+  }
+
+  const [manifest, links] = await Promise.all([manifestReady, linksReady]);
+  const shelterLink = links?.shelter_peer;
+  if (!shelterLink) return null;
+
+  let shelterOrigin;
+  try {
+    shelterOrigin = new URL(shelterLink).origin;
+    _assertAllowedOrigin(shelterOrigin);
+  } catch (err) {
+    return { performed: false, max_hop_depth: MAX_HOP_DEPTH, error: err.message };
+  }
+
+  const manifestAllowed = Array.isArray(manifest?.allowed_peers)
+    ? manifest.allowed_peers.map((u) => { try { return new URL(u).origin; } catch { return u; } })
+    : [];
+  if (!manifestAllowed.includes(shelterOrigin)) {
+    return { performed: false, max_hop_depth: MAX_HOP_DEPTH, error: `Shelter peer ${shelterOrigin} not in Origin B allowed_peers` };
+  }
+
+  const nonPiiQuery = buildNonPiiHopPayload(params);
+  if (!nonPiiQuery.city) return null;
+
+  try {
+    const bridgeUrl = `${shelterOrigin}/bridge/action-bridge.html`;
+    const hopRes = await invokeHopBridge(
+      bridgeUrl,
+      shelterOrigin,
+      'lookup_shelters',
+      { ...nonPiiQuery, hop_depth: incomingDepth + 1 }
+    );
+    const matches = Array.isArray(hopRes?.matches) ? hopRes.matches : [];
+    const eligibleShelters = matches.filter((s) => s.eligible !== false);
+    const pool = eligibleShelters.length > 0 ? eligibleShelters : matches;
+    return {
+      performed: true,
+      from_origin: window.location.origin,
+      to_origin: shelterOrigin,
+      action: 'lookup_shelters',
+      max_hop_depth: MAX_HOP_DEPTH,
+      hop_depth: incomingDepth + 1,
+      forwarded_fields: Object.keys(nonPiiQuery),
+      shelters_found: pool.slice(0, 2).map((s) => ({
+        name: s.name,
+        beds_available: s.beds_available,
+        beds_total: s.beds_total,
+        hours: s.hours,
+        address: s.address,
+        transit: s.transit,
+        ada_accessible: s.ada_accessible,
+        eligible: s.eligible,
+      })),
+    };
+  } catch (err) {
+    return {
+      performed: false,
+      from_origin: window.location.origin,
+      to_origin: shelterOrigin,
+      max_hop_depth: MAX_HOP_DEPTH,
+      forwarded_fields: Object.keys(nonPiiQuery),
+      error: err.message,
+    };
+  }
+}
+
 const actions = {
   lookup_clinics: async (params = {}) => {
     const t0 = performance.now();
-    const clinics = await dataReady;
+    const [clinics, colocatedHop] = await Promise.all([
+      dataReady,
+      queryShelterPeerHop(params),
+    ]);
     const cityQuery = normalizeCityQuery(params.city);
     const ageNum = params.age !== undefined && params.age !== '' && !Number.isNaN(Number(params.age))
       ? Number(params.age)
@@ -58,6 +207,16 @@ const actions = {
     if (cityQuery) {
       candidates = clinics.filter((c) => String(c.city || '').toLowerCase().includes(cityQuery));
     }
+
+    const topColocated = colocatedHop?.performed && Array.isArray(colocatedHop.shelters_found) && colocatedHop.shelters_found.length > 0
+      ? {
+          name: colocatedHop.shelters_found[0].name,
+          beds_available: colocatedHop.shelters_found[0].beds_available,
+          beds_total: colocatedHop.shelters_found[0].beds_total,
+          hours: colocatedHop.shelters_found[0].hours,
+          to_origin: colocatedHop.to_origin,
+        }
+      : null;
 
     const evaluated = candidates.map((clinic) => {
       const minAge = clinic.eligibility?.min_age ?? 0;
@@ -90,6 +249,7 @@ const actions = {
         eligible,
         language_match: languageMatch,
         eligibility_note,
+        ...(eligible && topColocated ? { colocated_shelter: topColocated } : {}),
         _score: score,
       };
     });
@@ -103,6 +263,7 @@ const actions = {
       received_fields: Object.keys(params || {}),
       total_evaluated: clinics.length,
       duration_ms: Math.round((performance.now() - t0) * 10) / 10,
+      colocated_shelter_hop: colocatedHop,
       matches: evaluated.map(({ _score, ...rest }) => rest),
     };
   },
@@ -118,21 +279,26 @@ const actions = {
       identity: 'clinic_eligibility',
       spec_version: manifest?.spec_version || '0.2',
       actions: ['lookup_clinics', 'ping', 'get_capabilities', 'discover_network'],
+      max_hop_depth: manifest?.max_hop_depth ?? MAX_HOP_DEPTH,
+      hop_allowed_fields: HOP_ALLOWED_FIELDS,
       sly_data_isolation: 'strict',
       allow_external_leak: false,
     };
   },
   discover_network: async () => {
-    const network = await networkReady;
+    const [network, links] = await Promise.all([networkReady, linksReady]);
     return {
       origin: window.location.origin,
       name: network?.name || 'clinic_eligibility',
-      agents: (network?.agents || []).map(({ name, type, function: fn, actions: acts }) => ({
+      max_hop_depth: MAX_HOP_DEPTH,
+      agents: (network?.agents || []).map(({ name, type, function: fn, actions: acts, tools }) => ({
         name,
         type,
         function: fn,
+        tools: tools || [],
         actions: acts || [],
       })),
+      linked_peers: links,
     };
   },
 };
