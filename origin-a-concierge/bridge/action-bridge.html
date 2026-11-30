@@ -3,8 +3,9 @@
 <head><meta charset="UTF-8" /><title>AidMesh Action Bridge – Origin A</title></head>
 <body>
 <script>
-// action-bridge.html – Cross-origin iframe bridge for AidMesh Concierge
-// Protocol: nsdeploy-actions-v1
+// action-bridge.html – Cross-origin iframe bridge for AidMesh Concierge (Origin A)
+// Exposes capability discovery & sanitized network metadata while strictly blocking sly_data exfiltration.
+// Protocol: nsdeploy-actions-v1 / nsdeploy-response
 // SPDX-License-Identifier: Apache-2.0
 
 const ALLOWED_ORIGINS = new Set([
@@ -22,17 +23,48 @@ function _assertAllowedOrigin(origin) {
   }
 }
 
+const manifestReady = fetch('../agent-manifest.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const networkReady = fetch('../aidmesh_concierge.network.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const linksReady = fetch('../links.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+
 const actions = {
   ping: () => ({
     status: 'ok',
     origin: window.location.origin,
-    identity: 'aidmesh_concierge'
+    identity: 'aidmesh_concierge',
+    sly_data_isolation: 'strict',
   }),
-  get_capabilities: () => ({
-    origin: window.location.origin,
-    actions: ['ping', 'get_capabilities'],
-    sly_data_isolation: 'strict'
-  })
+  get_capabilities: async () => {
+    const manifest = await manifestReady;
+    return {
+      origin: window.location.origin,
+      identity: 'aidmesh_concierge',
+      spec_version: manifest?.spec_version || '0.2',
+      actions: ['ping', 'get_capabilities', 'discover_network', 'read_sly_data'],
+      website_modules: (manifest?.actions?.modules || []).map((m) => m.name),
+      sly_data_isolation: 'strict',
+      allow_external_leak: false,
+    };
+  },
+  discover_network: async () => {
+    const [network, links] = await Promise.all([networkReady, linksReady]);
+    return {
+      origin: window.location.origin,
+      name: network?.name || 'aidmesh_concierge',
+      agents: (network?.agents || []).map(({ name, type, function: fn, actions: acts }) => ({
+        name,
+        type,
+        function: fn,
+        actions: acts || [],
+      })),
+      linked_peers: links,
+    };
+  },
+  read_sly_data: () => ({
+    blocked: true,
+    isolation_level: 'strict',
+    error: 'Access denied: sly_data and private sessionStorage profiles never leave Origin A.',
+  }),
 };
 
 window.addEventListener('message', async (event) => {
