@@ -1,6 +1,6 @@
 # AidMesh — 90-Second Demo Script
 
-> **Format:** Screencast / Loom recording. Narrate at a natural pace; timestamps are soft cues.
+> **Format:** Public YouTube video strictly **under 2:00** (1:30–1:45 target). **MANDATORY:** Record using your own natural human voice — Devpost challenge rules prohibit AI-generated voiceovers.
 
 ---
 
@@ -20,10 +20,9 @@ Calm landing page. City chips. EN | ES toggle.
 
 > *"No account. No sign-in. Zero API key needed. I'll click the Elena demo — a family in Portland."*
 
-1. Click **Elena · Portland (Family)** quick-demo chip.
-2. Form auto-fills: City = Portland, needs = "clinic + shelter", family household = yes, Spanish preferred.
-3. Click **Find Resources →**.
-4. Consent modal slides in.
+1. Click **Elena · Portland (Family)** quick-demo chip — OR type a natural sentence containing a fake phone number into **"Ask AidMesh Agent"** and click **Analyze & Prefill** to watch `website_parse_intent` extract Portland/Spanish/family while quarantining the phone number in `sly_data`.
+2. Form auto-fills cleanly. Click **Review Consent & Find Help**.
+3. Consent modal slides in with backdrop blur.
 
 > *"Before anything leaves this tab, we show you exactly what will be shared with peer sites — only civic query fields, never your name or contact info."*
 
@@ -41,20 +40,22 @@ Calm landing page. City chips. EN | ES toggle.
 
 > *"Results back in under 100 milliseconds."*
 
-6. Match cards render: clinic cards with bed-meter bars, transit chips, language badges, ADA icon, `tel:` tap-to-call.
-7. Scroll past clinic cards to shelter cards with `🛏 2 / 12 beds` bar.
+6. Match cards render: clinic cards with walk-in/ADA badges, transit chips, language badges, Copy Address, `tel:` tap-to-call.
+7. Scroll past clinic cards to shelter cards with `🛏️ 5 / 25 beds open` bar.
 
 ---
 
-## 0:50 — Privacy Guardrails (15 s)
+## 0:50 — Agent Mesh Graph & Privacy Guardrails (20 s)
 
-> *"What happens if someone tries to sneak an API key into the notes field?"*
+> *"Let's switch to Agent Mesh (:8001) to see the live Neuro-SAN graph connecting our local intake coordinator, privacy gatekeeper, and remote peers — and test the browser guardrails."*
 
-1. Scroll to **Privacy Guardrails** section.
-2. Click **Simulate Secret Leak** — red banner: *"PrivacyViolationError: secret pattern detected."* No data sent.
-3. Click **Simulate Rogue Origin** — red banner: *"Peer origin not in allowed_peers list."* Iframe never created.
+1. Click the **Agent Mesh (:8001)** segmented tab — click a node (`privacy_gatekeeper` / `clinic_peer`) to show registered `website_*` actions from `runner.js`.
+2. Click the **Privacy Audit** tab:
+   - Click **Simulate Secret / PII Leak** — red log: *"PrivacyViolationError"*, toast confirmation. No data sent.
+   - Click **Simulate Rogue Origin** — blocks untrusted iframe origin before mount.
+   - Click **Probe Origin A Bridge Isolation** — live `action-bridge.html` probe refuses cross-origin `read_sly_data`.
 
-> *"The browser itself enforces the rules — not a backend."*
+> *"Every rule is enforced inside the user's browser — never on a backend."*
 
 ---
 
@@ -63,7 +64,7 @@ Calm landing page. City chips. EN | ES toggle.
 > *"Switch to Spanish — the full UI, consent card, and AI summary switch instantly, with no data loss."*
 
 1. Click **ES** toggle — labels, placeholders, button text all update. Draft values preserved.
-2. Open **API Key** drawer. Type a key → stored only in sessionStorage; shown as `****` in the UI.
+2. Open **AI & Otari** drawer. Paste a key → stored only in `sessionStorage`; status badge updates cleanly.
 
 > *"If you bring your own Otari or OpenAI-compatible key, the match results are narrated by an LLM — still running 100% in your browser. Close the tab and the key is gone."*
 
@@ -73,10 +74,10 @@ Calm landing page. City chips. EN | ES toggle.
 
 > *"AidMesh is 100% open source: zero backend, zero tracking, zero login.
 > Three independent origins communicating only through the Open Agentic Web postMessage protocol.
-> Every privacy rule is enforced by the browser and verified by 55 automated tests.
+> Every privacy rule is enforced by the browser and verified by 64 automated tests.
 > We built it so any city can fork an origin, add their own data, and join the mesh."*
 
-**On screen:** GitHub repo — 9 clean commits. Test output `55 pass, 0 fail`.
+**On screen:** Terminal showing `node --test` output `64 pass, 0 fail`.
 
 > *"AidMesh — open, private, local help."*
 
@@ -96,10 +97,10 @@ Calm landing page. City chips. EN | ES toggle.
 
 ## Supplementary Screenshots (capture before recording)
 
-1. **Landing page** — city chips + quick-demo personas visible
-2. **Consent modal** — human-readable tags, SHA-256 drawer expanded
-3. **Match results** — clinic card + shelter card side by side
-4. **Secret-leak error banner** — red PrivacyViolationError
-5. **Rogue-origin error banner** — red _assertAllowedPeer message
-6. **DevTools Network tab** — no server XHR visible
-7. **Terminal** — `55 pass, 0 fail, 709ms`
+1. **Landing page + Ask Agent** — glassmorphic header, natural-language goal bar, 3 quick scenarios
+2. **Consent modal** — human-readable tags, locked `sly_data` pills, SHA-256 drawer expanded
+3. **Match results + Follow-up Q&A** — clinic & shelter cards with filter chips & follow-up concierge answer
+4. **Agent Mesh (:8001) SVG graph** — clickable Neuro-SAN topology + `runner.js` registered tools table
+5. **Privacy Audit guardrails** — secret leak, rogue origin, and live Origin A bridge vault isolation pass
+6. **DevTools Network tab** — zero backend XHR; static JSON + cross-origin manifests
+7. **Terminal** — `64 pass, 0 fail` + `configure-origins.mjs --check`
