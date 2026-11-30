@@ -50,7 +50,7 @@
 | **Mozilla Otari API Integration** | Generic `gpt-4o-mini` placeholder without Otari `provider:model` conventions or live endpoint probe | Added `openai:gpt-4o-mini`, `anthropic:claude-3-5-sonnet`, `meta-llama/Llama-3.1-8B-Instruct` presets + live `GET /models` **Test Otari Endpoint** button |
 | **UI Calmness & Motion** | Crowded stacked right-hand panels & plain checkboxes | Rebuilt with sticky glass topbar, expandable Mesh status pill, tactile switches, segmented tabs (`Matches` \| `Agent Mesh (:8001)` \| `Privacy Audit`), live SVG animated dataflow edges, copy-address buttons, and floating glass toasts |
 | **SVG MIME Type** | Windows registry `.svg` MIME risk + missing `favicon.svg` | Added `favicon.svg` on `:8001`–`:8003` + explicit `.svg -> image/svg+xml` in `scripts/dev-cors-server.py` (verified via HTTP test suite) |
-| **Automation Tests** | 55 tests did not verify `agent-planner`, `/.well-known/agent-manifest.json`, or `favicon.svg` | Expanded suite to **64/64 passing tests** across unit, spec conformance, planner regression, and dual-stack live HTTP latency |
+| **Automation Tests** | 55 tests did not verify `agent-planner`, `/.well-known/agent-manifest.json`, or `favicon.svg` | Expanded suite to **73/73 passing tests** across unit, spec conformance, VM bridge execution, SSE BYOK streaming, origin-config rewriting, and dual-stack live HTTP latency |
 
 ---
 
@@ -77,13 +77,13 @@
 - **Outcome:** Bilingual (`EN`/`ES`) natural-language prompt extraction with automatic PII quarantine, live animated Neuro-SAN SVG topology tab, keyboard-trapped Consent Card, follow-up concierge chat, filter chips, print-ready care summary, and Judge Security Sandbox.
 
 ### Segment 5: Automated Spec & Latency Verification — `[DONE]`
-- **Files:** `tests/conformance.test.mjs`, `tests/http-and-bridge.test.mjs`, `.github/workflows/conformance.yml`
+- **Files:** `tests/conformance.test.mjs`, `tests/bridge-execution.test.mjs`, `tests/runtime-and-byok.test.mjs`, `tests/configure-origins.test.mjs`, `tests/http-and-bridge.test.mjs`, `scripts/verify-live-origins.mjs`, `scripts/browser-e2e.mjs`, `.github/workflows/conformance.yml`
 - **Verify:**
   ```bash
   node scripts/configure-origins.mjs --check
-  node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/http-and-bridge.test.mjs
+  node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/bridge-execution.test.mjs tests/runtime-and-byok.test.mjs tests/configure-origins.test.mjs tests/http-and-bridge.test.mjs
   ```
-- **Outcome:** **64/64 passing** in `< 700ms`; `< 50ms` average localhost latency via dual-stack HTTP/1.1 keep-alive server.
+- **Outcome:** **73/73 passing** in `< 700ms`; `< 50ms` average localhost latency via dual-stack HTTP/1.1 keep-alive server.
 
 ### Segment 6: Public Multi-Origin HTTPS Deployment & Live Otari Verification — `[NEXT · ACTION REQUIRED]`
 - **Goal:** Move from `localhost:8001–8003` to 3 separate live HTTPS static origins and test live **Mozilla Otari** credits end-to-end.
@@ -107,5 +107,5 @@
 - **Goal:** Submit a complete, rule-compliant Devpost entry **24+ hours before Jan 11, 2027 @ 8:00 AM PST**.
 - **Exact Steps:**
   1. Follow `docs/DEMO_SCRIPT.md` to record a crisp `<= 1:45` YouTube video using **your own natural human voice** (never AI TTS — disqualified per Devpost rules).
-  2. Capture the 7 1080p screenshots listed in `docs/DEMO_SCRIPT.md` (`Ask Agent`, `Consent Card`, `Matches + Follow-up`, `Agent Mesh SVG`, `Privacy Audit Guardrails`, `DevTools Network Tab`, `64/64 Test Output`).
+  2. Capture the 7 1080p screenshots listed in `docs/DEMO_SCRIPT.md` (`Ask Agent`, `Consent Card`, `Matches + Follow-up`, `Agent Mesh SVG`, `Privacy Audit Guardrails`, `DevTools Network Tab`, `73/73 Test Output`).
   3. Paste project copy from `docs/DEVPOST_SUBMISSION.md` + `docs/OTARI_FEEDBACK.md` into `https://cognizant-agenticweb.devpost.com/` and verify every box in `docs/SUBMISSION_CHECKLIST.md`.
