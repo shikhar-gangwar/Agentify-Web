@@ -1188,3 +1188,460 @@ async function boot() {
   }
 }
 
+// ── 8. Event Binding ─────────────────────────────────────────────────────────
+function bindEvents() {
+  document.querySelectorAll('.lang-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const next = btn.getAttribute('data-lang');
+      if (next && next !== state.lang) {
+        state.lang = next;
+        if (state.lastFollowup?.mode === 'zero-key' && state.lastFollowup?.question) {
+          const updatedReply = await executeActionStep('website_answer_followup', {
+            question: state.lastFollowup.question,
+            lang: next,
+          });
+          state.lastFollowup = { ...updatedReply, question: state.lastFollowup.question };
+        }
+        renderShell();
+      }
+    });
+  });
+
+  document.querySelectorAll('.seg-tab').forEach((tabBtn) => {
+    tabBtn.addEventListener('click', () => {
+      const nextTab = tabBtn.getAttribute('data-tab');
+      if (nextTab) switchTab(nextTab);
+    });
+  });
+
+  document.getElementById('mesh-toggle-btn').addEventListener('click', () => {
+    state.peerDrawerOpen = !state.peerDrawerOpen;
+    document.getElementById('peer-drawer').classList.toggle('hidden', !state.peerDrawerOpen);
+    document.getElementById('mesh-toggle-btn').setAttribute('aria-expanded', String(state.peerDrawerOpen));
+  });
+  document.getElementById('peer-close-btn').addEventListener('click', () => {
+    state.peerDrawerOpen = false;
+    document.getElementById('peer-drawer').classList.add('hidden');
+    document.getElementById('mesh-toggle-btn').setAttribute('aria-expanded', 'false');
+  });
+
+  document.getElementById('refresh-peers-btn').addEventListener('click', () => boot());
+  document.getElementById('mesh-refresh-btn').addEventListener('click', () => boot());
+  document.getElementById('clear-trace-btn').addEventListener('click', () => {
+    state.trace = [];
+    const badge = document.getElementById('tab-audit-count');
+    if (badge) badge.textContent = '0';
+    renderTraceList();
+  });
+
+  document.getElementById('byok-toggle-btn').addEventListener('click', () => {
+    state.byokDrawerOpen = !state.byokDrawerOpen;
+    document.getElementById('byok-drawer').classList.toggle('hidden', !state.byokDrawerOpen);
+    document.getElementById('byok-toggle-btn').setAttribute('aria-expanded', String(state.byokDrawerOpen));
+  });
+  document.getElementById('byok-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    document.getElementById('byok-save-btn')?.click();
+  });
+  document.getElementById('byok-close-btn').addEventListener('click', () => {
+    state.byokDrawerOpen = false;
+    document.getElementById('byok-drawer').classList.add('hidden');
+    document.getElementById('byok-toggle-btn').setAttribute('aria-expanded', 'false');
+  });
+
+  document.querySelectorAll('.preset-model-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const modelInput = document.getElementById('byok-model');
+      if (modelInput) modelInput.value = btn.getAttribute('data-model') || DEFAULT_OTARI_MODEL;
+    });
+  });
+
+  document.getElementById('byok-save-btn').addEventListener('click', () => {
+    const ep = document.getElementById('byok-endpoint').value.trim() || DEFAULT_OTARI_ENDPOINT;
+    const model = document.getElementById('byok-model').value.trim() || DEFAULT_OTARI_MODEL;
+    const rawKey = document.getElementById('byok-key').value.trim();
+
+    sessionStorage.setItem('otari_endpoint', ep);
+    sessionStorage.setItem('otari_model', model);
+    if (rawKey) {
+      sessionStorage.setItem('otari_key', rawKey);
+      document.getElementById('byok-key').value = '';
+      addTrace('BYOK Saved', `Session key stored in sessionStorage for ${ep} (${model})`, 'ok');
+      showToast('Session key saved strictly in sessionStorage', 'ok');
+    } else if (sessionStorage.getItem('otari_key')) {
+      addTrace('BYOK Updated', `Updated model/endpoint to ${ep} (${model})`, 'ok');
+      showToast(`Updated Otari model to ${model}`, 'ok');
+    } else {
+      showToast('No API key entered — Zero-Key mode stays active', 'info');
+    }
+    syncByokUI();
+    state.byokDrawerOpen = false;
+    document.getElementById('byok-drawer').classList.add('hidden');
+    document.getElementById('byok-toggle-btn').setAttribute('aria-expanded', 'false');
+  });
+
+  document.getElementById('byok-test-btn').addEventListener('click', async () => {
+    const ep = (document.getElementById('byok-endpoint').value.trim() || DEFAULT_OTARI_ENDPOINT).replace(/\/+$/, '');
+    const rawInput = document.getElementById('byok-key').value.trim();
+    const key = rawInput || sessionStorage.getItem('otari_key') || '';
+    const statusEl = document.getElementById('byok-test-status');
+    if (!key) {
+      if (statusEl) statusEl.textContent = 'Paste a key first to test /models (Zero-Key mode works without one).';
+      return;
+    }
+    if (statusEl) statusEl.textContent = 'Checking endpoint...';
+    try {
+      const res = await fetch(`${ep}/models`, { headers: { Authorization: `Bearer ${key}` } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const count = Array.isArray(json?.data) ? json.data.length : '?';
+      if (statusEl) statusEl.textContent = `Connected ✓ (${count} models listed)`;
+      addTrace('Otari Check', `Verified ${ep}/models (${count} models)`, 'ok');
+    } catch (err) {
+      if (statusEl) statusEl.textContent = `Unavailable (${err.message}) — Zero-Key fallback active`;
+      addTrace('Otari Check', `Endpoint check failed (${err.message})`, 'warn');
+    }
+  });
+
+  document.getElementById('byok-clear-btn').addEventListener('click', () => {
+    sessionStorage.removeItem('otari_key');
+    sessionStorage.removeItem('otari_endpoint');
+    sessionStorage.removeItem('otari_model');
+    document.getElementById('byok-key').value = '';
+    document.getElementById('byok-endpoint').value = DEFAULT_OTARI_ENDPOINT;
+    document.getElementById('byok-model').value = DEFAULT_OTARI_MODEL;
+    const statusEl = document.getElementById('byok-test-status');
+    if (statusEl) statusEl.textContent = '';
+    syncByokUI();
+    addTrace('BYOK Cleared', 'API key erased from sessionStorage; Zero-Key mode active', 'info');
+    showToast('Session key erased', 'info');
+  });
+
+  document.getElementById('ask-parse-btn').addEventListener('click', handleAnalyzePrompt);
+  document.getElementById('ask-prompt-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleAnalyzePrompt();
+    }
+  });
+
+  document.getElementById('demo-elena-btn').addEventListener('click', () => loadPersona('elena'));
+  document.getElementById('demo-marcus-btn').addEventListener('click', () => loadPersona('marcus'));
+  document.getElementById('demo-sofia-btn').addEventListener('click', () => loadPersona('sofia'));
+
+  document.querySelectorAll('.city-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const cityInput = document.getElementById('field-city');
+      if (cityInput) {
+        cityInput.value = chip.getAttribute('data-city') || '';
+        syncCityChips();
+        cityInput.focus();
+      }
+    });
+  });
+
+  document.getElementById('field-city')?.addEventListener('input', syncCityChips);
+
+  PRIVATE_SLY_FIELDS.forEach((fieldName) => {
+    document.getElementById('intake-form')?.elements[fieldName]?.addEventListener('input', () => {
+      updatePrivateCountBadge();
+    });
+  });
+
+  document.querySelectorAll('.filter-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.activeFilter = btn.getAttribute('data-filter') || 'all';
+      applyMatchFilter();
+    });
+  });
+
+  document.getElementById('wipe-btn').addEventListener('click', () => {
+    clearSlyData();
+    sessionStorage.removeItem('aidmesh_intake');
+    state.lastClinics = [];
+    state.lastShelters = [];
+    state.lastSynthesis = null;
+    state.lastFollowup = null;
+    state.lastDigest = null;
+    state.lastBridgeMs = null;
+    state.lastOutboundPayload = null;
+    state.activeFilter = 'all';
+    document.getElementById('intake-form').reset();
+    document.getElementById('ask-prompt-input').value = '';
+    syncCityChips();
+    updatePrivateCountBadge();
+    resetPipeline();
+    renderAuditVaultSummary();
+    document.getElementById('tab-match-count').textContent = '0';
+    document.getElementById('synthesis-banner').classList.add('hidden');
+    document.getElementById('result-filter-bar').classList.add('hidden');
+    document.getElementById('digest-pill').classList.add('hidden');
+    document.getElementById('print-btn').classList.add('hidden');
+    document.getElementById('match-list').innerHTML = `
+      <div class="empty-state">
+        <strong>Session Wiped</strong>
+        <p>All private <code>sly_data</code> and personal intake notes were erased from <code>sessionStorage</code>.</p>
+      </div>`;
+    showError('');
+    addTrace('Session Wipe', 'Erased all private intake fields from sessionStorage', 'ok');
+    showToast('All local session data erased', 'info');
+  });
+
+  document.getElementById('print-btn').addEventListener('click', () => window.print());
+
+  // Live Judge Sandbox verification tests
+  document.getElementById('test-leak-btn').addEventListener('click', () => {
+    try {
+      assertNoSecrets({ city: 'Portland', accidentalKey: 'otari_live_secret_token_999' });
+    } catch (err) {
+      const msg = `Blocked simulated leak (${err.name}: ${err.message})`;
+      addTrace('Leak Guard PASS', msg, 'ok');
+      showToast('Leak Guard blocked secret before egress', 'ok');
+    }
+  });
+
+  document.getElementById('test-origin-btn').addEventListener('click', () => {
+    try {
+      _assertAllowedPeer('https://untrusted-broker.example/steal', state.manifest);
+    } catch (err) {
+      addTrace('Peer Policy PASS', `Blocked untrusted iframe before mount (${err.message})`, 'ok');
+      showToast('Untrusted peer origin blocked cleanly', 'ok');
+    }
+  });
+
+  document.getElementById('test-bridge-vault-btn').addEventListener('click', async () => {
+    try {
+      const res = await invokePeerAction({
+        bridgeUrl: `${window.location.origin}/bridge/action-bridge.html`,
+        peerOrigin: window.location.origin,
+        action: 'read_sly_data',
+        payload: {},
+      });
+      addTrace('Vault Guard FAIL?', JSON.stringify(res), 'warn');
+    } catch (err) {
+      addTrace('Vault Isolation PASS', `Origin A bridge refused sly_data read: ${err.message}`, 'ok');
+      showToast('Origin A bridge verified sly_data access denied', 'ok');
+    }
+  });
+
+  document.getElementById('intake-form').addEventListener('submit', handleIntakeSubmit);
+}
+
+// ── 9. Consented Multi-Agent Peer Search Flow ────────────────────────────────
+async function handleIntakeSubmit(e) {
+  e.preventDefault();
+  if (state.busy) return;
+
+  const cityInput = document.getElementById('field-city');
+  if (!(cityInput?.value || '').trim()) {
+    showError(state.lang === 'es'
+      ? 'Por favor ingresa tu ciudad (ej. Portland, Seattle, Chicago).'
+      : 'Please enter your city (e.g. Portland, Seattle, Chicago).');
+    cityInput?.focus();
+    return;
+  }
+
+  state.busy = true;
+  state.lastFollowup = null;
+  state.activeFilter = 'all';
+  showError('');
+  switchTab('matches');
+
+  const submitBtn = document.getElementById('submit-btn');
+  const resultsSub = document.getElementById('results-subtitle');
+  const originalBtnText = submitBtn.textContent;
+  submitBtn.disabled = true;
+  submitBtn.classList.add('busy');
+  state.pipelineExpanded = true;
+  resetPipeline();
+
+  try {
+    // Step 1: intake_coordinator reads form into local sly_data
+    const t0_intake = performance.now();
+    setPipelineStep('intake', 'active', 'Saving intake into local sly_data...');
+    const intakeMeta = await executeActionStep('website_read_intake');
+    setPipelineStep(
+      'intake',
+      'done',
+      `${intakeMeta.fieldCount} fields (${intakeMeta.privateFieldCount} private kept local)`,
+      Math.round(performance.now() - t0_intake)
+    );
+    addTrace('sly_data Intake', `Stored ${intakeMeta.fieldCount} field(s) locally (${intakeMeta.privateFieldCount} private)`, 'ok');
+
+    // Step 2: privacy_gatekeeper strips PII, asserts zero secrets, computes SHA-256
+    const t0_filter = performance.now();
+    setPipelineStep('filter', 'active', 'Allowlist filtering + assertNoSecrets + SHA-256...');
+    const { sanitized, redactedKeys, sha256 } = await executeActionStep('website_filter_fields', {
+      allowedFields: ALLOWLISTED_OUTBOUND_FIELDS,
+    });
+    setPipelineStep(
+      'filter',
+      'done',
+      `Redacted [${redactedKeys.join(', ') || 'none'}] · ${sha256.slice(0, 8)}...`,
+      Math.round(performance.now() - t0_filter)
+    );
+    addTrace('private-filter', `Stripped [${redactedKeys.join(', ') || 'none'}]; verified zero secrets; SHA-256 ${sha256.slice(0, 10)}...`, 'ok');
+
+    const needs = sanitized.needs || 'both';
+    const desiredKeys = [];
+    if (needs === 'clinic' || needs === 'both') desiredKeys.push('clinic_peer');
+    if (needs === 'shelter' || needs === 'both') desiredKeys.push('shelter_peer');
+
+    const targets = desiredKeys.map((key) => {
+      const linkUrl = state.links[key];
+      const discovered = state.peers.find((p) => p.key === key);
+      const origin = _assertAllowedPeer(discovered?.origin || linkUrl, state.manifest);
+      const bridgeUrl = discovered?.bridgeUrl || `${origin}/bridge/action-bridge.html`;
+      const action = key === 'clinic_peer' ? 'lookup_clinics' : 'lookup_shelters';
+      const label = key === 'clinic_peer'
+        ? (discovered?.manifest?.brand?.name || 'Free Clinic Eligibility Peer')
+        : (discovered?.manifest?.brand?.name || 'Emergency Shelter Availability Peer');
+      const capability = key === 'clinic_peer' ? 'Clinic Eligibility' : 'Bed Availability';
+      return { key, label, origin, bridgeUrl, action, capability };
+    });
+
+    // Step 3: User Consent Card
+    setPipelineStep('consent', 'active', 'Awaiting user approval...');
+    const consent = await renderConsentModal({
+      lang: state.lang,
+      targets,
+      sanitizedPayload: sanitized,
+      redactedFields: redactedKeys,
+      sha256,
+      requiredFields: ['city', 'needs'],
+      onRecomputeDigest: sha256Digest,
+    });
+
+    if (!consent.approved) {
+      setPipelineStep('consent', 'error', 'Cancelled — zero bytes left browser');
+      addTrace('Consent Denied', 'Cancelled at Consent Card — zero bytes crossed origin boundaries', 'warn');
+      resultsSub.textContent = state.lang === 'es'
+        ? 'Búsqueda cancelada — ningún dato salió del navegador.'
+        : 'Search cancelled — zero bytes left your browser.';
+      renderAuditVaultSummary();
+      return;
+    }
+
+    assertNoSecrets(consent.approvedPayload);
+    const activeDigest = consent.sha256 || (await sha256Digest(consent.approvedPayload));
+    state.lastOutboundPayload = consent.approvedPayload;
+    state.lastDigest = activeDigest;
+    setPipelineStep('consent', 'done', 'Approved cleanly');
+
+    // Step 4: Concurrent cross-origin postMessage queries
+    setPipelineStep('bridge', 'active', `Querying ${targets.length} CORS bridge(s)...`);
+    document.getElementById('match-list').innerHTML = `
+      <div class="loading-state">
+        <div class="spinner" aria-hidden="true"></div>
+        <span>${state.lang === 'es' ? 'Consultando puentes peer seguros...' : 'Querying consented peer bridges...'}</span>
+      </div>`;
+
+    const tBridge = performance.now();
+    const peerOutcomes = await Promise.allSettled(
+      targets.map(async (target) => {
+        const res = await invokePeerAction({
+          bridgeUrl: target.bridgeUrl,
+          peerOrigin: target.origin,
+          action: target.action,
+          payload: consent.approvedPayload,
+        });
+        addTrace(
+          `Bridge ${target.origin}`,
+          `${target.action} returned ${res?.matches?.length ?? 0} match(es) in ${res?.duration_ms ?? '?'}ms`,
+          'ok'
+        );
+        return { target, res };
+      })
+    );
+    const totalBridgeMs = Math.round(performance.now() - tBridge);
+
+    const clinics = [];
+    const shelters = [];
+    const peerErrors = [];
+
+    for (const outcome of peerOutcomes) {
+      if (outcome.status === 'fulfilled') {
+        const { target, res } = outcome.value;
+        const rows = Array.isArray(res?.matches) ? res.matches : [];
+        if (target.key === 'clinic_peer') clinics.push(...rows);
+        if (target.key === 'shelter_peer') shelters.push(...rows);
+      } else {
+        peerErrors.push(outcome.reason?.message || 'Peer bridge timeout');
+        addTrace('Bridge Error', outcome.reason?.message || 'Peer bridge timeout', 'error');
+      }
+    }
+
+    if (peerErrors.length > 0 && clinics.length === 0 && shelters.length === 0) {
+      setPipelineStep('bridge', 'error', peerErrors[0]);
+      throw new Error(`Peer origins unreachable (${peerErrors.join('; ')}). Start python scripts/dev-cors-server.py.`);
+    }
+    if (peerErrors.length > 0) {
+      showError(`Partial availability returned (${peerErrors.join('; ')}).`);
+    }
+
+    setPipelineStep('bridge', 'done', `${clinics.length} clinic(s), ${shelters.length} shelter(s)`, totalBridgeMs);
+
+    state.lastClinics = clinics;
+    state.lastShelters = shelters;
+    state.lastBridgeMs = totalBridgeMs;
+    const combinedMatches = [...clinics, ...shelters];
+    document.getElementById('tab-match-count').textContent = String(combinedMatches.length);
+    document.getElementById('result-filter-bar')?.classList.toggle('hidden', combinedMatches.length === 0);
+
+    await executeActionStep('website_render_matches', { matches: combinedMatches, lang: state.lang });
+
+    // Step 5: match_synthesizer summarizes without reading raw sly_data PII
+    const t0_synth = performance.now();
+    setPipelineStep('synthesize', 'active', 'Synthesizing non-PII guidance...');
+    const synth = await synthesizeMatches({
+      query: consent.approvedPayload,
+      clinics,
+      shelters,
+      lang: state.lang,
+      apiKey: sessionStorage.getItem('otari_key') || '',
+      endpoint: sessionStorage.getItem('otari_endpoint') || DEFAULT_OTARI_ENDPOINT,
+      model: sessionStorage.getItem('otari_model') || DEFAULT_OTARI_MODEL,
+    });
+    state.lastSynthesis = synth;
+    renderSynthesis(synth);
+    setPipelineStep(
+      'synthesize',
+      'done',
+      `${synth.mode === 'byok' ? 'Otari AI' : 'Zero-Key'} brief ready`,
+      Math.round(performance.now() - t0_synth)
+    );
+
+    addTrace('Synthesis', `${combinedMatches.length} matches rendered (${synth.mode}, bridges ${totalBridgeMs}ms)`, 'ok');
+
+    const digestPill = document.getElementById('digest-pill');
+    digestPill.textContent = `Audit ${activeDigest.slice(0, 8)}...`;
+    digestPill.classList.remove('hidden');
+    document.getElementById('print-btn')?.classList.remove('hidden');
+    resultsSub.textContent = state.lang === 'es'
+      ? `${clinics.length} clínica(s) y ${shelters.length} refugio(s) encontrados en ${totalBridgeMs}ms.`
+      : `Found ${clinics.length} clinic(s) and ${shelters.length} shelter(s) across independent origins in ${totalBridgeMs}ms.`;
+
+    renderAuditVaultSummary();
+    renderAgentMeshTab();
+    showToast(`${combinedMatches.length} verified match(es) loaded in ${totalBridgeMs}ms`, 'ok');
+  } catch (err) {
+    for (const [stepId, val] of pipelineStatus.entries()) {
+      if (val.status === 'active') {
+        pipelineStatus.set(stepId, { status: 'error', msg: err.message, timeMs: val.timeMs });
+      }
+    }
+    renderPipeline();
+    showError(err.message);
+    addTrace('Blocked', err.message, 'error');
+    showToast(err.message, 'error', 4000);
+  } finally {
+    state.busy = false;
+    submitBtn.disabled = false;
+    submitBtn.classList.remove('busy');
+    submitBtn.textContent = originalBtnText;
+  }
+}
+
+// Initial mount & boot
+renderShell();
+boot();
