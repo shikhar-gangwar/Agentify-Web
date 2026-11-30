@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>AidMesh Action Bridge – Origin A</title></head>
+<body>
+<script>
+// action-bridge.html – Cross-origin iframe bridge for AidMesh Concierge
+// Protocol: nsdeploy-actions-v1
+// SPDX-License-Identifier: Apache-2.0
+
+const ALLOWED_ORIGINS = new Set([
+  'http://localhost:8001',
+  'http://localhost:8002',
+  'http://localhost:8003',
+  'http://127.0.0.1:8001',
+  'http://127.0.0.1:8002',
+  'http://127.0.0.1:8003'
+]);
+
+function _assertAllowedOrigin(origin) {
+  if (!ALLOWED_ORIGINS.has(origin)) {
+    throw new Error(`Origin not allowed: ${origin}`);
+  }
+}
+
+const actions = {
+  ping: () => ({
+    status: 'ok',
+    origin: window.location.origin,
+    identity: 'aidmesh_concierge'
+  }),
+  get_capabilities: () => ({
+    origin: window.location.origin,
+    actions: ['ping', 'get_capabilities'],
+    sly_data_isolation: 'strict'
+  })
+};
+
+window.addEventListener('message', async (event) => {
+  try {
+    _assertAllowedOrigin(event.origin);
+  } catch (err) {
+    console.warn('Bridge A: rejected message from', event.origin);
+    return;
+  }
+
+  if (!event.data || event.data.type !== 'nsdeploy-actions-v1') return;
+
+  const requestId = event.data.requestId || null;
+  const action = event.data.action || event.data.payload?.action;
+  const params = event.data.action
+    ? (event.data.payload ?? event.data.params ?? {})
+    : (event.data.payload?.params ?? event.data.params ?? {});
+
+  const handler = actions[action];
+  let result;
+  if (handler) {
+    try {
+      result = await handler(params);
+    } catch (err) {
+      result = { error: err.message };
+    }
+  } else {
+    result = { error: `Unknown action: ${action}` };
+  }
+
+  event.source.postMessage(
+    { type: 'nsdeploy-response', requestId, action, result, payload: result },
+    event.origin
+  );
+});
+</script>
+</body>
+</html>
