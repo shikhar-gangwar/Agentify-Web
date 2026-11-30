@@ -5,7 +5,14 @@
   "identity": "clinic_eligibility",
   "manifest": "agent-manifest.json",
   "bridge": "bridge/action-bridge.html",
-  "networks": ["clinic_eligibility.network.json"],
-  "exports": ["agent-manifest.json", "links.json"],
+  "networks": [
+    "clinic_eligibility.network.json"
+  ],
+  "exports": [
+    "agent-manifest.json",
+    ".well-known/agent-manifest.json",
+    "clinic_eligibility.network.json",
+    "links.json"
+  ],
   "imports": []
 }
