@@ -14,5 +14,7 @@
     "clinic_eligibility.network.json",
     "links.json"
   ],
-  "imports": []
+  "imports": [
+    "http://localhost:8003"
+  ]
 }

@@ -10,9 +10,10 @@
     {
       "name": "clinic_lookup_agent",
       "type": "frontend",
-      "function": "Evaluates clinic availability and age/insurance eligibility from local clinics.json",
-      "instructions": "Accept only allowlisted query fields (city, age, uninsured, needs) via validated action bridge callers and return public clinic records.",
-      "middleware": ["origin_allowlist_guard", "zero_pii_retention"],
+      "function": "Evaluates clinic availability and age/insurance eligibility from local clinics.json and optionally queries co-located shelters via max_hop_depth=1",
+      "instructions": "Accept only allowlisted query fields (city, age, uninsured, needs, language, ada_required) via validated action bridge callers. Optionally perform a single-hop (max_hop_depth: 1) non-PII query (city, ada_required, language) to shelter_peer for co-located bed availability.",
+      "middleware": ["origin_allowlist_guard", "zero_pii_retention", "max_hop_depth_1", "non_pii_hop_filter"],
+      "tools": ["shelter_peer"],
       "actions": ["lookup_clinics", "ping"]
     }
   ]
