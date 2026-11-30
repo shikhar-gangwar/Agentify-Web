@@ -14,13 +14,20 @@
       "front_man": "clinic_lookup_agent",
       "description": "Evaluates clinic availability and age/insurance eligibility without PII retention",
       "network_definition_path": "/clinic_eligibility.network.json",
-      "tags": ["healthcare", "eligibility", "peer"]
+      "tags": [
+        "healthcare",
+        "eligibility",
+        "peer"
+      ]
     }
   ],
   "llm_router": {
     "endpoint": "https://api.otari.ai/api/v1",
     "mode": "deterministic_local",
-    "supported_providers": ["otari", "openai"]
+    "supported_providers": [
+      "otari",
+      "openai"
+    ]
   },
   "peer_policy": "restricted",
   "allowed_peers": [
@@ -40,7 +47,11 @@
     ]
   },
   "capabilities": {
-    "input_content_types": ["application/json"],
-    "output_content_types": ["application/json"]
+    "input_content_types": [
+      "application/json"
+    ],
+    "output_content_types": [
+      "application/json"
+    ]
   }
 }
