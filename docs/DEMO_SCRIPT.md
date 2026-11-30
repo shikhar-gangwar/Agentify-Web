@@ -74,10 +74,10 @@ Calm landing page. City chips. EN | ES toggle.
 
 > *"AidMesh is 100% open source: zero backend, zero tracking, zero login.
 > Three independent origins communicating only through the Open Agentic Web postMessage protocol.
-> Every privacy rule is enforced by the browser and verified by 64 automated tests.
+> Every privacy rule is enforced by the browser and verified by 73 automated tests.
 > We built it so any city can fork an origin, add their own data, and join the mesh."*
 
-**On screen:** Terminal showing `node --test` output `64 pass, 0 fail`.
+**On screen:** Terminal showing `node --test` output `73 pass, 0 fail`.
 
 > *"AidMesh — open, private, local help."*
 
@@ -103,4 +103,4 @@ Calm landing page. City chips. EN | ES toggle.
 4. **Agent Mesh (:8001) SVG graph** — clickable Neuro-SAN topology + `runner.js` registered tools table
 5. **Privacy Audit guardrails** — secret leak, rogue origin, and live Origin A bridge vault isolation pass
 6. **DevTools Network tab** — zero backend XHR; static JSON + cross-origin manifests
-7. **Terminal** — `64 pass, 0 fail` + `configure-origins.mjs --check`
+7. **Terminal** — `73 pass, 0 fail` + `configure-origins.mjs --check`
