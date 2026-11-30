@@ -35,6 +35,7 @@
     ]
   },
   "peer_policy": "restricted",
+  "max_hop_depth": 1,
   "allowed_peers": [
     "http://localhost:8002",
     "http://localhost:8003"
