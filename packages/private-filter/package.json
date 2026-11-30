@@ -7,6 +7,19 @@
   "exports": {
     ".": "./index.mjs"
   },
+  "files": [
+    "index.mjs",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shikhar-gangwar/Agentify-Web.git",
+    "directory": "packages/private-filter"
+  },
+  "homepage": "https://github.com/shikhar-gangwar/Agentify-Web/tree/main/packages/private-filter#readme",
+  "bugs": {
+    "url": "https://github.com/shikhar-gangwar/Agentify-Web/issues"
+  },
   "scripts": {
     "test": "node --test ./test.mjs"
   },
