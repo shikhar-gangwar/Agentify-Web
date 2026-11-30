@@ -22,6 +22,9 @@ function _assertAllowedOrigin(origin) {
   }
 }
 
+const manifestReady = fetch('../agent-manifest.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const networkReady = fetch('../clinic_eligibility.network.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
 const dataReady = fetch('../data/clinics.json')
   .then((r) => {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -32,11 +35,18 @@ const dataReady = fetch('../data/clinics.json')
     return [];
   });
 
+function normalizeCityQuery(raw) {
+  const cleaned = String(raw || '').split(',')[0].trim().toLowerCase();
+  if (cleaned === 'nyc' || cleaned === 'new york city' || cleaned === 'manhattan' || cleaned === 'brooklyn') return 'new york';
+  if (cleaned === 'pdx') return 'portland';
+  return cleaned;
+}
+
 const actions = {
   lookup_clinics: async (params = {}) => {
     const t0 = performance.now();
     const clinics = await dataReady;
-    const cityQuery = typeof params.city === 'string' ? params.city.trim().toLowerCase() : '';
+    const cityQuery = normalizeCityQuery(params.city);
     const ageNum = params.age !== undefined && params.age !== '' && !Number.isNaN(Number(params.age))
       ? Number(params.age)
       : null;
@@ -101,6 +111,30 @@ const actions = {
     origin: window.location.origin,
     identity: 'clinic_eligibility',
   }),
+  get_capabilities: async () => {
+    const manifest = await manifestReady;
+    return {
+      origin: window.location.origin,
+      identity: 'clinic_eligibility',
+      spec_version: manifest?.spec_version || '0.2',
+      actions: ['lookup_clinics', 'ping', 'get_capabilities', 'discover_network'],
+      sly_data_isolation: 'strict',
+      allow_external_leak: false,
+    };
+  },
+  discover_network: async () => {
+    const network = await networkReady;
+    return {
+      origin: window.location.origin,
+      name: network?.name || 'clinic_eligibility',
+      agents: (network?.agents || []).map(({ name, type, function: fn, actions: acts }) => ({
+        name,
+        type,
+        function: fn,
+        actions: acts || [],
+      })),
+    };
+  },
 };
 
 window.addEventListener('message', async (event) => {
