@@ -1515,7 +1515,8 @@ async function handleIntakeSubmit(e) {
       const discovered = state.peers.find((p) => p.key === key);
       const origin = _assertAllowedPeer(discovered?.origin || linkUrl, state.manifest);
       const bridgeUrl = discovered?.bridgeUrl || `${origin}/bridge/action-bridge.html`;
-      const action = key === 'clinic_peer' ? 'lookup_clinics' : 'lookup_shelters';
+      const fallbackAction = key === 'clinic_peer' ? 'lookup_clinics' : 'lookup_shelters';
+      const action = resolvePeerAction(discovered, [fallbackAction]) || fallbackAction;
       const label = key === 'clinic_peer'
         ? (discovered?.manifest?.brand?.name || 'Free Clinic Eligibility Peer')
         : (discovered?.manifest?.brand?.name || 'Emergency Shelter Availability Peer');
@@ -1616,6 +1617,7 @@ async function handleIntakeSubmit(e) {
     // Step 5: match_synthesizer summarizes without reading raw sly_data PII
     const t0_synth = performance.now();
     setPipelineStep('synthesize', 'active', 'Synthesizing non-PII guidance...');
+    const activeModel = sessionStorage.getItem('otari_model') || DEFAULT_OTARI_MODEL;
     const synth = await synthesizeMatches({
       query: consent.approvedPayload,
       clinics,
@@ -1623,7 +1625,16 @@ async function handleIntakeSubmit(e) {
       lang: state.lang,
       apiKey: sessionStorage.getItem('otari_key') || '',
       endpoint: sessionStorage.getItem('otari_endpoint') || DEFAULT_OTARI_ENDPOINT,
-      model: sessionStorage.getItem('otari_model') || DEFAULT_OTARI_MODEL,
+      model: activeModel,
+      onToken: (_text, lines) => {
+        if (!Array.isArray(lines) || lines.length === 0) return;
+        renderSynthesis({
+          mode: 'byok',
+          model: activeModel,
+          headline: `${combinedMatches.length} Match(es) · AI Concierge Brief`,
+          highlights: lines,
+        });
+      },
     });
     state.lastSynthesis = synth;
     renderSynthesis(synth);
