@@ -1,142 +1,92 @@
-# AidMesh — Privacy-First Multi-Origin Civic Aid Network
+<div align="center">
 
-> Built for the **Cognizant Open Agentic Web Challenge** · 100% Static · Browser-Executed · Zero Backend Agent Servers
+# 🛡️ AidMesh — Agentify Web Concierge
 
-**AidMesh** helps people seeking emergency shelter and free healthcare find eligible local services without surrendering sensitive personal data to third-party servers or centralized databases.
+**Privacy-First, Multi-Origin Civic Aid Routing on the Open Agentic Web**
 
-Instead of one backend collecting names, phone numbers, IDs, and medical notes, AidMesh coordinates **three independent static origins** directly inside the user's browser using the **Open Agentic Web** architecture:
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-0f766e?style=flat-square)](origin-a-concierge/runtime/LICENSE)
+[![Spec: Open Agentic Web v0.2](https://img.shields.io/badge/Open_Agentic_Web-v0.2-0369a1?style=flat-square)](docs/ARCHITECTURE.md)
+[![Runtime: Zero Backend](https://img.shields.io/badge/Backend_Required-Zero-16a34a?style=flat-square)](#architecture--privacy-boundary)
+[![Mode: Zero-Key Ready](https://img.shields.io/badge/API_Key-Zero--Key_Ready_%2B_Otari_BYOK-d97706?style=flat-square)](#optional-ai-reasoning-zero-key--mozilla-otari-byok)
+[![Tests: 64 Passing](https://img.shields.io/badge/Verified_Tests-64%2F64_Passing-15803d?style=flat-square)](#quick-start)
 
-| Origin | Port | Role | Holds Private Data? |
-|--------|------|------|---------------------|
-| `origin-a-concierge/` | `:8001` | **Personal Aid Concierge** (`intake_coordinator`, `privacy_gatekeeper`, `match_synthesizer`) | **Yes — strictly local in `sessionStorage` (`sly_data`)** |
-| `origin-b-clinic-peer/` | `:8002` | **Free Clinic Eligibility Peer** (`clinic_lookup_agent`) | **No** — evaluates only non-PII eligibility fields |
-| `origin-c-shelter-peer/` | `:8003` | **Emergency Shelter Availability Peer** (`shelter_lookup_agent`) | **No** — checks open beds, age & family policies |
+[Quick Start](#quick-start) &middot; [30-Second Judge Tour](#30-second-judge-tour) &middot; [Architecture](#architecture--privacy-boundary) &middot; [Security Model](#privacy--security-model) &middot; [Make It More Agentic](#making-the-project-more-agentic) &middot; [Docs](docs/WINNING_ROADMAP.md)
 
----
-
-## Key Highlights
-
-- **Human-Centered Bilingual UX (`EN` / `ES`)**: Calm step-by-step intake with visual need cards, quick-city chips across 6 metro areas (`Portland`, `Salem`, `Seattle`, `New York`, `Austin`, `Chicago`), 1-click realistic demo personas (`Elena`, `Marcus`), and print-ready care summaries (`window.print()`).
-- **Explicit User Consent Card**: Plain-language summary of outbound fields + locked local fields before any peer iframe mounts, interactive toggles to unshare optional attributes, live SHA-256 audit recomputation, and expandable raw JSON inspection.
-- **Fast Dual-Stack Local Server & Module Preloading**: `scripts/dev-cors-server.py` serves IPv4 (`127.0.0.1`) + IPv6 (`::1`) HTTP/1.1 persistent connections with zero reverse-DNS lookups, reducing cold localhost connect times from ~2,000ms down to `< 50ms`, paired with `<link rel="modulepreload">` hints in `origin-a-concierge/index.html`.
-- **Interactive Security Sandbox**: One-click **"Simulate Secret / PII Leak"** and **"Simulate Rogue Origin"** buttons let judges verify `assertNoSecrets()` and `_assertAllowedPeer()` protections live.
-- **Zero-Key Instant Mode + Optional Otari BYOK**: Works completely without API keys; optionally connects to Mozilla Otari (`https://api.otari.ai/api/v1`) or OpenAI-compatible endpoints via a `sessionStorage`-only key using zero-PII prompt context.
+</div>
 
 ---
 
-## Architecture & Privacy Boundary
+> [!IMPORTANT]
+> Built for the **Cognizant Open Agentic Web Challenge** — AidMesh runs **100% inside the browser** using standard HTML5, CSS3, ES Modules, and JSON with **zero backend agent servers**, **zero build steps**, and **strict `sly_data` privacy isolation**.
 
-```mermaid
-sequenceDiagram
-  autonumber
-  participant User as Browser User
-  participant OriginA as Origin A :8001 (Concierge)
-  participant Sly as sessionStorage (sly_data)
-  participant Filter as private-filter.mjs
-  participant Consent as Consent Card Modal
-  participant BridgeB as Origin B :8002 iframe Bridge
-  participant BridgeC as Origin C :8003 iframe Bridge
-  participant Otari as Otari / BYOK LLM (Optional)
+People seeking emergency shelter or free medical care should never have to hand names, phone numbers, IDs, or health notes to third-party brokers. **AidMesh** splits coordination across **three independent static web origins** inside your tab:
 
-  User->>OriginA: Select needs, city & optional local notes
-  OriginA->>Sly: website_read_intake() stores raw PII locally
-  OriginA->>Filter: website_filter_fields() allowlists non-PII query fields
-  Filter-->>OriginA: assertNoSecrets() + sanitized JSON + canonical SHA-256
-  OriginA->>OriginA: _assertAllowedPeer() checks agent-manifest allowed_peers
-  OriginA->>Consent: Review shared tags, toggle optional filters & inspect SHA-256
-  User-->>Consent: Approve (or Cancel to keep 100% local)
-  Consent->>BridgeB: Hidden iframe postMessage("nsdeploy-actions-v1", lookup_clinics)
-  Consent->>BridgeC: Hidden iframe postMessage("nsdeploy-actions-v1", lookup_shelters)
-  BridgeB-->>OriginA: nsdeploy-response (ranked clinics from data/clinics.json)
-  BridgeC-->>OriginA: nsdeploy-response (ranked open shelters from data/shelters.json)
-  alt Zero-Key Mode (default)
-    OriginA->>OriginA: deterministicSynthesize() ranks matches locally (EN/ES)
-  else Optional BYOK Active
-    OriginA->>Otari: POST /chat/completions with sanitized matches ONLY (zero PII)
-  end
-  OriginA->>User: website_render_matches() + Privacy Verification Trace
-```
+| Origin | Port | Agent Role | Stores Personal PII? |
+| :--- | :--- | :--- | :--- |
+| **[origin-a-concierge/](origin-a-concierge/)** | `:8001` | **Personal Concierge** (`intake_coordinator`, `privacy_gatekeeper`, `match_synthesizer`) | **Yes — strictly local `sessionStorage` (`sly_data`)** |
+| **[origin-b-clinic-peer/](origin-b-clinic-peer/)** | `:8002` | **Free Clinic Peer** (`clinic_lookup_agent`) | **No** — receives allowlisted non-PII criteria only |
+| **[origin-c-shelter-peer/](origin-c-shelter-peer/)** | `:8003` | **Emergency Shelter Peer** (`shelter_lookup_agent`) | **No** — evaluates open beds, age & family policies |
 
 ---
 
 ## Quick Start
 
-No npm install, bundlers, API keys, or backend servers required.
-
-### 1. Run Unit, Conformance & Live HTTP Latency Tests
-
-Requires Node.js 18+ and Python 3:
+No `npm install`, bundlers, Python frameworks, or API keys required (**Node.js 18+** & **Python 3+**).
 
 ```bash
+# 1. Run all 64 unit, conformance, bridge & live HTTP latency tests
 node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/http-and-bridge.test.mjs
-```
 
-### 2. Start All Three Static CORS Origins
+# 2. Verify origin URL & bridge allowlist consistency
+node scripts/configure-origins.mjs --check
 
-```bash
+# 3. Launch all three dual-stack CORS origins (127.0.0.1 + ::1)
 python scripts/dev-cors-server.py
 ```
 
-Open:
-- **Concierge (Primary UI):** http://localhost:8001/
-- **Clinic Eligibility Peer:** http://localhost:8002/
-- **Shelter Availability Peer:** http://localhost:8003/
+Open **[http://localhost:8001/](http://localhost:8001/)** (Concierge UI), **[http://localhost:8002/](http://localhost:8002/)** (Clinic Peer), or **[http://localhost:8003/](http://localhost:8003/)** (Shelter Peer).
 
-### 3. Production HTTPS Origin Switching
-
-Before deploying Origins A, B, and C to independent static hosts (e.g., GitHub Pages + Cloudflare Pages / Netlify, using the included `_headers` files for CORS `*`):
-
-```bash
-node scripts/configure-origins.mjs \
-  --origin-a https://aidmesh-concierge.example.com \
-  --origin-b https://aidmesh-clinic.example.com \
-  --origin-c https://aidmesh-shelter.example.com
-```
-
-Revert cleanly back to local development ports anytime:
-
-```bash
-node scripts/configure-origins.mjs --reset-local
-```
+> [!TIP]
+> **Deploying to static hosting (GitHub Pages / Cloudflare Pages / Netlify)?** Rewrite all manifests, `.well-known/agent-manifest.json`, `.well-known/nsdeploy.json`, `links.json`, and `bridge/action-bridge.html` allowlists with one script:
+> ```bash
+> node scripts/configure-origins.mjs \
+>   --origin-a https://your-concierge.example.com \
+>   --origin-b https://your-clinic-peer.example.com \
+>   --origin-c https://your-shelter-peer.example.com
+> ```
+> Revert anytime with `node scripts/configure-origins.mjs --reset-local`.
 
 ---
 
-## Repository Structure
+## 30-Second Judge Tour
 
-```text
-├── .agents/
-│   ├── rules/open-agentic-web.md         # Spec invariants
-│   └── workflows/                        # Phased development workflows
-├── docs/
-│   ├── ARCHITECTURE.md                   # Schemas, topology, & action contracts
-│   └── DEVPOST_SUBMISSION.md             # Hackathon submission guide & demo script
-├── origin-a-concierge/                   # Port 8001: Coordinator UI + Runtime
-│   ├── _headers                          # Static host CORS & Content-Type rules
-│   ├── .nojekyll
-│   ├── .well-known/nsdeploy.json
-│   ├── agent-manifest.json
-│   ├── aidmesh_concierge.network.json
-│   ├── links.json
-│   ├── bridge/action-bridge.html
-│   ├── lib/
-│   │   ├── i18n.mjs                      # EN / ES localization strings
-│   │   ├── private-filter.mjs            # Parity-checked copy of packages/private-filter
-│   │   └── synthesizer.mjs               # Zero-key + Otari BYOK synthesizer
-│   ├── runtime/                          # engine.js, runner.js, ui.js, cruse.js, action-transport.js
-│   ├── index.html                        # Includes <link rel="agent-manifest"> & modulepreload
-│   ├── styles.css                        # Responsive + print-ready civic styling
-│   └── site.js
-├── origin-b-clinic-peer/                 # Port 8002: Clinic Eligibility Peer
-├── origin-c-shelter-peer/                # Port 8003: Emergency Shelter Peer
-├── packages/private-filter/              # Standalone zero-dep OSS filter + test.mjs
-├── scripts/
-│   ├── dev-cors-server.py                # Fast dual-stack HTTP/1.1 CORS static server
-│   └── configure-origins.mjs             # Reversible dev <-> prod origin updater
-└── tests/
-    ├── conformance.test.mjs              # Spec, manifest, parity, i18n & security checks
-    └── http-and-bridge.test.mjs          # Live HTTP/200, OPTIONS preflight & <50ms latency tests
-```
+<details open>
+<summary><strong>Click to follow the 5-step interactive verification walkthrough on <code>localhost:8001</code></strong></summary>
 
-## License
+1. **Plain-Language Intake + Auto PII Quarantine (`website_parse_intent`):**
+   Type a natural goal containing accidental PII (e.g., `"My name is Elena Morales in Portland, OR, call 503-555-0192, family with baby wanting clinic and shelter tonight in Spanish"`) and click **Analyze & Prefill** — or click **Elena · Portland (Family)**. Names, phones, emails, and SSNs are quarantined strictly into local `sly_data`.
+2. **Explicit User Consent Card:**
+   Click **Review Consent & Find Help**. Toggle optional filters, verify which fields stay **Locked on Device**, and inspect the live canonical **JSON + SHA-256** proof before any peer `<iframe>` receives a byte.
+3. **Parallel Cross-Origin Bridge Execution (`nsdeploy-actions-v1`):**
+   Click **Approve & Query Peers**. Origin A queries `:8002` (`lookup_clinics`) and `:8003` (`lookup_shelters`) over validated `postMessage` channels, renders live bed meters & printable results, and answers follow-up questions (`Walk-ins?`, `Open 24/7?`, `Transit?`, `Checklist`) in `EN` or `ES`.
+4. **Live Agent Mesh Inspector (`Agent Mesh (:8001)` Tab):**
+   Inspect the **Origin A Strict Privacy Boundary** SVG topology — `sly_data Vault` stays sealed above the boundary while sanitized flows route from `privacy_gatekeeper` down to peer origins. Click any node to view its live Neuro-SAN JSON metadata and registered `website_*` table.
+5. **Security Sandbox (`Privacy Audit` Tab):**
+   Trigger **Simulate Secret / PII Leak**, **Simulate Rogue Origin**, and **Probe Origin A Bridge Isolation** to verify `assertNoSecrets()`, `_assertAllowedPeer()`, and Origin A's refusal of `read_sly_data` in real time.
 
-Apache-2.0
+</details>
+
+---
+
+## Key Highlights
+
+| Capability | What It Does |
+| :--- | :--- |
+| **Bilingual Reactive UX (`EN` / `ES`)** | Motionable segmented tabs (`Matches` &middot; `Agent Mesh (:8001)` &middot; `Privacy Audit`), natural-language parser (`website_parse_intent`), follow-up concierge Q&A (`website_answer_followup`), 6 quick-city chips, live filters, copy-address buttons, and `window.print()` care plan output. |
+| **Dual Discovery & Spec Artifacts** | Every origin publishes `/agent-manifest.json`, synced `/.well-known/agent-manifest.json`, `/.well-known/nsdeploy.json`, `<network>.network.json`, `links.json`, `.nojekyll`, `_headers`, `favicon.svg`, and `bridge/action-bridge.html`. |
+| **Symmetric Inspection Bridges** | `:8001`, `:8002`, and `:8003` bridges expose `ping`, `get_capabilities`, and `discover_network` over `nsdeploy-actions-v1`, while Origin A actively blocks `read_sly_data`. |
+| **Zero-Key Instant + Otari BYOK** | Full deterministic matching & synthesis works with **zero API key**; optional **Mozilla Otari** (`https://api.otari.ai/api/v1` with `provider:model` routing & `/models` check) enhances wording using zero-PII context. |
+| **Sub-50ms Local Serving** | [scripts/dev-cors-server.py](scripts/dev-cors-server.py) runs dual-stack (`127.0.0.1` + `::1`) HTTP/1.1 keep-alive without reverse-DNS delays, paired with `<link rel="modulepreload">` hints in [index.html](origin-a-concierge/index.html). |
+
+---
+
