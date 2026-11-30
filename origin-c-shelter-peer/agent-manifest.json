@@ -30,8 +30,10 @@
     ]
   },
   "peer_policy": "restricted",
+  "max_hop_depth": 1,
   "allowed_peers": [
-    "http://localhost:8001"
+    "http://localhost:8001",
+    "http://localhost:8002"
   ],
   "sly_data_policy": {
     "isolation_level": "strict",
