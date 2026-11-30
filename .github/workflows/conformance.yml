@@ -1,0 +1,53 @@
+name: AidMesh Conformance Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  conformance:
+    name: Static Conformance Suite (Node 20)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run private-filter unit tests
+        run: node --test packages/private-filter/test.mjs
+
+      - name: Run conformance tests (all static checks, no server required)
+        run: node --test tests/conformance.test.mjs
+
+      - name: Verify configure-origins consistency
+        run: node scripts/configure-origins.mjs --check
+
+  live-server:
+    name: Live HTTP + CORS + Latency Tests (Python 3.11)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run live HTTP + bridge latency tests
+        run: node --test tests/http-and-bridge.test.mjs
+        # Note: http-and-bridge.test.mjs spawns dev-cors-server.py as a subprocess
+        # on isolated ports 18001-18003 so it does not conflict with other tests
