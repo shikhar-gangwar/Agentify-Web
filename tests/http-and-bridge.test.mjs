@@ -6,7 +6,7 @@ import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -124,5 +124,17 @@ describe('Live multi-origin CORS server & latency verification', () => {
 
     const avgMs = timings.reduce((s, x) => s + x.ms, 0) / timings.length;
     assert.ok(avgMs < 50, `Expected average request latency < 50ms, got ${avgMs.toFixed(1)}ms`);
+  });
+
+  it('verify-live-origins.mjs passes full multi-origin HTTP/CORS/manifest checks', async () => {
+    const verifyUrl = pathToFileURL(join(ROOT, 'scripts', 'verify-live-origins.mjs')).href;
+    const { verifyLiveOrigins } = await import(verifyUrl);
+    const report = await verifyLiveOrigins({
+      originA: `http://localhost:${TEST_PORTS.A}`,
+      originB: `http://localhost:${TEST_PORTS.B}`,
+      originC: `http://localhost:${TEST_PORTS.C}`,
+      skipPeerUrlMatch: true,
+    });
+    assert.strictEqual(report.length, 3);
   });
 });
