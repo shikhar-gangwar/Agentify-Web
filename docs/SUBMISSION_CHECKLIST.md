@@ -5,7 +5,7 @@ Use this before submitting on Devpost (deadline **Jan 11, 2027 @ 8:00 AM PST / 9
 ---
 
 ## 1. Code Quality & Automated Tests
-- [x] `node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/http-and-bridge.test.mjs` → **64 pass, 0 fail**
+- [x] `node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/bridge-execution.test.mjs tests/runtime-and-byok.test.mjs tests/configure-origins.test.mjs tests/http-and-bridge.test.mjs` → **73 pass, 0 fail**
 - [x] `node scripts/configure-origins.mjs --check` → passes with synced root + `.well-known/agent-manifest.json`
 - [x] Zero hardcoded API keys in any file
 - [x] `.gitignore` excludes `skills/`, `.vscode/`, `*.log`, `__pycache__/`
