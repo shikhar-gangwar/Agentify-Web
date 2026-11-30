@@ -1,0 +1,24 @@
+{
+  "name": "@aidmesh/private-filter",
+  "version": "1.0.0",
+  "description": "Zero-dependency isomorphic PII allowlist filter, secret scanner, and canonical SHA-256 audit helper for Open Agentic Web apps.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "scripts": {
+    "test": "node --test ./test.mjs"
+  },
+  "keywords": [
+    "open-agentic-web",
+    "privacy",
+    "pii-filter",
+    "web-crypto",
+    "zero-dependency"
+  ],
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
