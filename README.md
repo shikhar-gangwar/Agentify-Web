@@ -35,14 +35,18 @@ People seeking emergency shelter or free medical care should never have to hand 
 No `npm install`, bundlers, Python frameworks, or API keys required (**Node.js 18+** & **Python 3+**).
 
 ```bash
-# 1. Run all 64 unit, conformance, bridge & live HTTP latency tests
-node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/http-and-bridge.test.mjs
+# 1. Run all 73 unit, conformance, bridge-execution, BYOK & live HTTP latency tests
+node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/bridge-execution.test.mjs tests/runtime-and-byok.test.mjs tests/configure-origins.test.mjs tests/http-and-bridge.test.mjs
 
 # 2. Verify origin URL & bridge allowlist consistency
 node scripts/configure-origins.mjs --check
 
 # 3. Launch all three dual-stack CORS origins (127.0.0.1 + ::1)
 python scripts/dev-cors-server.py
+
+# 4. (Optional) Verify all 3 live origins (local or deployed HTTPS) & run headless browser E2E
+node scripts/verify-live-origins.mjs
+node scripts/browser-e2e.mjs
 ```
 
 Open **[http://localhost:8001/](http://localhost:8001/)** (Concierge UI), **[http://localhost:8002/](http://localhost:8002/)** (Clinic Peer), or **[http://localhost:8003/](http://localhost:8003/)** (Shelter Peer).
