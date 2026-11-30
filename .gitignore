@@ -1,0 +1,18 @@
+# AidMesh repository ignores
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
+__pycache__/
+*.pyc
+.env
+.env.local
+
+# Unrelated workspace skill files (not part of AidMesh submission)
+skills/
+
+# VSCode workspace files
+.vscode/
+
+# Antigravity/agent working files
+antigravity_open_agentic_web_plan.md
