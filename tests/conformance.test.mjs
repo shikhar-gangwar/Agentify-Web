@@ -78,6 +78,17 @@ describe('Required static files', () => {
         assert.ok(Array.isArray(data.networks) && data.networks.length > 0);
       });
 
+      it('.well-known/agent-manifest.json exists and matches /agent-manifest.json', () => {
+        const rootManifest = readFileSync(originPath(origin.dir, 'agent-manifest.json'), 'utf-8');
+        const wkPath = originPath(origin.dir, '.well-known', 'agent-manifest.json');
+        assert.ok(existsSync(wkPath), `.well-known/agent-manifest.json missing in ${origin.dir}`);
+        assert.strictEqual(readFileSync(wkPath, 'utf-8'), rootManifest);
+      });
+
+      it('favicon.svg exists', () => {
+        assert.ok(existsSync(originPath(origin.dir, 'favicon.svg')), `favicon.svg missing in ${origin.dir}`);
+      });
+
       it('agent-manifest.json exists and satisfies Open Agentic Web spec', () => {
         const p = originPath(origin.dir, 'agent-manifest.json');
         assert.ok(existsSync(p));
@@ -264,6 +275,81 @@ describe('Runtime security, i18n parity & zero-key synthesizer', () => {
     });
     assert.strictEqual(outEs.mode, 'zero-key');
     assert.ok(outEs.headline.includes('Portland'));
+  });
+
+  it('agent-planner quarantines inline PII, parses EN/ES intents, and answers follow-ups without secrets', async () => {
+    const plannerUrl = pathToFileURL(originPath('origin-a-concierge', 'lib', 'agent-planner.mjs')).href;
+    const { quarantineInlinePii, parseNaturalIntent, answerFollowupQuestion } = await import(plannerUrl);
+
+    const piiCheck = quarantineInlinePii(
+      'My name is Elena Morales, call 503-555-0192 or elena@example.org in Portland age 34 uninsured family'
+    );
+    assert.strictEqual(piiCheck.quarantined.phone, '503-555-0192');
+    assert.strictEqual(piiCheck.quarantined.email, 'elena@example.org');
+    assert.ok(!piiCheck.redactedPrompt.includes('503-555-0192'));
+    assert.ok(!piiCheck.redactedPrompt.includes('elena@example.org'));
+
+    const parsed = await parseNaturalIntent(
+      'Busco clínica gratis y refugio en Portland para familia en español, tengo 34 años, phone 503-555-0192',
+      { lang: 'es' }
+    );
+    assert.strictEqual(parsed.slots.city, 'Portland');
+    assert.strictEqual(parsed.slots.needs, 'both');
+    assert.strictEqual(parsed.slots.language, 'Spanish');
+    assert.strictEqual(parsed.slots.family_household, true);
+    assert.strictEqual(parsed.slots.age, 34);
+    assert.strictEqual(parsed.quarantined.phone, '503-555-0192');
+
+    const clinics = readJSON(originPath('origin-b-clinic-peer', 'data', 'clinics.json')).slice(0, 1);
+    const shelters = readJSON(originPath('origin-c-shelter-peer', 'data', 'shelters.json')).slice(0, 1);
+    const qa = await answerFollowupQuestion('Which option accepts walk-ins?', {
+      query: parsed.slots,
+      clinics,
+      shelters,
+      lang: 'en',
+    });
+    assert.strictEqual(qa.mode, 'zero-key');
+    assert.ok(qa.answer.includes(clinics[0].name));
+
+    // Regression checks for multiple inline PII, non-name descriptors, Unicode boundaries (bebé, 中文), and false age units
+    const multiPii = quarantineInlinePii(
+      'I am a single mom with two kids, call 503-555-0192 or 503-555-0199, email a@b.org or c@d.org, ID 123-45-6789'
+    );
+    assert.strictEqual(multiPii.quarantined.name, undefined);
+    assert.ok(!multiPii.redactedPrompt.includes('503-555-0199'));
+    assert.ok(!multiPii.redactedPrompt.includes('c@d.org'));
+    assert.ok(!multiPii.redactedPrompt.includes('123-45-6789'));
+
+    const edgeParse = await parseNaturalIntent(
+      'I am a single mom with un bebé in Portland needing 中文 support, I am 2 blocks away',
+      { lang: 'en' }
+    );
+    assert.strictEqual(edgeParse.quarantined.name, undefined);
+    assert.strictEqual(edgeParse.slots.city, 'Portland');
+    assert.strictEqual(edgeParse.slots.age, undefined);
+    assert.strictEqual(edgeParse.slots.family_household, true);
+    assert.strictEqual(edgeParse.slots.language, 'Mandarin');
+  });
+
+  it('all three action-bridge.html files expose ping, get_capabilities, and discover_network', () => {
+    for (const origin of ORIGINS) {
+      const bridgeHtml = readFileSync(originPath(origin.dir, 'bridge', 'action-bridge.html'), 'utf-8');
+      assert.ok(bridgeHtml.includes('ping:'), `${origin.dir} bridge missing ping`);
+      assert.ok(bridgeHtml.includes('get_capabilities:'), `${origin.dir} bridge missing get_capabilities`);
+      assert.ok(bridgeHtml.includes('discover_network:'), `${origin.dir} bridge missing discover_network`);
+    }
+  });
+
+  it('Origin A manifest modules match aidmesh_concierge.network.json declared website_* actions', () => {
+    const manifest = readJSON(originPath('origin-a-concierge', 'agent-manifest.json'));
+    const network = readJSON(originPath('origin-a-concierge', 'aidmesh_concierge.network.json'));
+    const manifestMods = new Set((manifest.actions?.modules || []).map((m) => m.name));
+    const networkActions = new Set(network.agents.flatMap((a) => a.actions || []));
+    for (const act of networkActions) {
+      assert.ok(manifestMods.has(act), `Network action ${act} missing from manifest.actions.modules`);
+    }
+    assert.ok(manifestMods.has('website_parse_intent'));
+    assert.ok(manifestMods.has('website_answer_followup'));
   });
 });
 
