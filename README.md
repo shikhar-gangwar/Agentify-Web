@@ -87,10 +87,10 @@ Open **[http://localhost:8001/](http://localhost:8001/)** (Concierge UI), **[htt
 
 | Capability | What It Does |
 | :--- | :--- |
-| **Bilingual Reactive UX (`EN` / `ES`)** | Motionable segmented tabs (`Matches` &middot; `Agent Mesh (:8001)` &middot; `Privacy Audit`), natural-language parser (`website_parse_intent`), follow-up concierge Q&A (`website_answer_followup`), 6 quick-city chips, live filters, copy-address buttons, and `window.print()` care plan output. |
+| **Bilingual Reactive UX (`EN` / `ES`)** | Animated segmented tabs (`Matches` &middot; `Agent Mesh (:8001)` &middot; `Privacy Audit`), natural-language parser (`website_parse_intent`), follow-up concierge Q&A (`website_answer_followup`), 6 quick-city chips, live filters, copy-address buttons, and `window.print()` care plan output. |
 | **Dual Discovery & Spec Artifacts** | Every origin publishes `/agent-manifest.json`, synced `/.well-known/agent-manifest.json`, `/.well-known/nsdeploy.json`, `<network>.network.json`, `links.json`, `.nojekyll`, `_headers`, `favicon.svg`, and `bridge/action-bridge.html`. |
-| **Symmetric Inspection Bridges** | `:8001`, `:8002`, and `:8003` bridges expose `ping`, `get_capabilities`, and `discover_network` over `nsdeploy-actions-v1`, while Origin A actively blocks `read_sly_data`. |
-| **Zero-Key Instant + Otari BYOK** | Full deterministic matching & synthesis works with **zero API key**; optional **Mozilla Otari** (`https://api.otari.ai/api/v1` with `provider:model` routing & `/models` check) enhances wording using zero-PII context. |
+| **Symmetric Inspection Bridges** | `:8001`, `:8002`, and `:8003` bridges expose `ping`, `get_capabilities`, and `discover_network` over `nsdeploy-actions-v1`, while Origin A actively blocks `read_sly_data` and dynamically resolves peer actions via `resolvePeerAction()`. |
+| **Zero-Key Instant + Streaming Otari BYOK** | Full deterministic matching & synthesis works with **zero API key**; optional **Mozilla Otari** (`https://api.otari.ai/api/v1` with `provider:model` routing, `/models` probe, and SSE token streaming) enhances wording using zero-PII context. |
 | **Sub-50ms Local Serving** | [scripts/dev-cors-server.py](scripts/dev-cors-server.py) runs dual-stack (`127.0.0.1` + `::1`) HTTP/1.1 keep-alive without reverse-DNS delays, paired with `<link rel="modulepreload">` hints in [index.html](origin-a-concierge/index.html). |
 
 ---
