@@ -90,3 +90,63 @@ export function quarantineInlinePii(rawText = '') {
 /**
  * Deterministic Zero-Key natural-language parser converting EN/ES goals into clean civic slots.
  */
+export function deterministicParseIntent(redactedText = '') {
+  const text = String(redactedText || '');
+  const slots = {};
+
+  for (const entry of CITY_PATTERNS) {
+    if (entry.regex.test(text)) {
+      slots.city = entry.city;
+      break;
+    }
+  }
+
+  const wantsClinic = hasTerm(
+    text,
+    'clinic|clinics|doctor|medical|health|care|dental|medicine|prescription|walk[- ]in|clínica|clinica|médico|medico|salud|consulta'
+  );
+  const wantsShelter = hasTerm(
+    text,
+    'shelter|shelters|bed|beds|housing|sleep|tonight|refuge|refugio|cama|camas|alojamiento|dormir|noche'
+  );
+  const wantsBoth =
+    hasTerm(text, 'both|clinic and shelter|clínica y refugio|ambos') || (wantsClinic && wantsShelter);
+
+  if (wantsBoth) slots.needs = 'both';
+  else if (wantsClinic) slots.needs = 'clinic';
+  else if (wantsShelter) slots.needs = 'shelter';
+  else slots.needs = 'both';
+
+  const unitGuard = '(?!\\s*(?:blocks?|miles?|km|mins?|minutes?|hrs?|hours?|days?|weeks?|months?|kids?|children|hijos?|niñ[oa]s?|beds?|camas?))';
+  const ageMatch =
+    text.match(new RegExp(`\\b(?:age|edad|tengo|am|años)\\s*:?\\s*(\\d{1,3})\\b${unitGuard}`, 'i')) ||
+    text.match(/\b(\d{1,3})\s*(?:yo|y\/o|yrs|years old|year old|años)\b/i);
+  if (ageMatch) {
+    const n = Number(ageMatch[1]);
+    if (n >= 0 && n <= 120) slots.age = n;
+  }
+
+  for (const lp of LANGUAGE_PATTERNS) {
+    if (hasTerm(text, lp.regex.source.replace(/^\\b|\\b$/g, ''))) {
+      slots.language = lp.value;
+      break;
+    }
+  }
+
+  if (hasTerm(text, 'family|families|kids|children|child|baby|daughter|son|familia|hijos|niños|bebé|bebe')) {
+    slots.family_household = true;
+  }
+  if (hasTerm(text, 'ada|wheelchair|mobility|accessible|accessibility|ramp|silla de ruedas|accesible|movilidad')) {
+    slots.ada_required = true;
+  }
+  if (hasTerm(text, 'uninsured|no insurance|without insurance|free|sliding[- ]scale|sin seguro|gratis')) {
+    slots.uninsured = true;
+  }
+
+  return slots;
+}
+
+/**
+ * Parses a natural-language civic aid goal via Zero-Key NLP or optional Mozilla Otari BYOK
+ * (after strictly quarantining any PII into Origin A sly_data first).
+ */
