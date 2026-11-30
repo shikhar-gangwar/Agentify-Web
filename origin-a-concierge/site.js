@@ -11,6 +11,7 @@ import {
   initRuntime,
   loadAgentArtifacts,
   registerAction,
+  resolvePeerAction,
   setSlyData,
 } from './runtime/engine.js';
 import { buildToolTable, executeActionStep } from './runtime/runner.js';
@@ -856,12 +857,16 @@ function renderAgentMeshTab() {
       <span class="pill pill-locked">${Object.keys(sly).length} key(s) held strictly in tab session</span>`;
   } else if (selectedName === 'clinic_peer' || selectedName === 'shelter_peer') {
     const peer = selectedName === 'clinic_peer' ? peerClinic : peerShelter;
+    const bridgeActs = peer?.bridgeCapabilities?.actions || (peer?.manifest?.actions?.modules || []).map((m) => m.name);
+    const bridgeStatus = peer?.bridgeCapabilities
+      ? `Bridge Verified ✓ (${bridgeActs.join(', ')})`
+      : 'Bridge: nsdeploy-actions-v1';
     inspectorHtml = `
       <h3>🌐 ${escapeHTML(peer?.manifest?.brand?.name || selectedName)} (${escapeHTML(peer?.origin || 'peer')})</h3>
       <p>${escapeHTML(peer?.manifest?.brand?.description || 'Independent CORS-enabled peer node.')}</p>
       <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
         <span class="pill ${peer?.online ? 'pill-ok' : 'pill-warn'}">${peer?.online ? 'CORS Online' : 'Offline'}</span>
-        <span class="pill pill-info">Bridge: nsdeploy-actions-v1</span>
+        <span class="pill pill-info">${escapeHTML(bridgeStatus)}</span>
         <span class="pill pill-privacy">allow_external_leak: false</span>
       </div>`;
   } else if (selectedAgent) {
@@ -1182,6 +1187,24 @@ async function boot() {
       `Verified ${onlineCount}/${state.peers.length} CORS peers in ${state.discoveryMs}ms; mapped ${state.toolTable.length} Neuro-SAN agents`,
       onlineCount > 0 ? 'ok' : 'warn'
     );
+
+    // Non-blocking capability handshake over nsdeploy-actions-v1 bridges
+    Promise.allSettled(
+      state.peers
+        .filter((p) => p.online && p.bridgeUrl)
+        .map(async (peer) => {
+          const [caps, net] = await Promise.all([
+            invokePeerAction({ bridgeUrl: peer.bridgeUrl, peerOrigin: peer.origin, action: 'get_capabilities', payload: {}, timeoutMs: 2500 }),
+            invokePeerAction({ bridgeUrl: peer.bridgeUrl, peerOrigin: peer.origin, action: 'discover_network', payload: {}, timeoutMs: 2500 }),
+          ]);
+          peer.bridgeCapabilities = caps;
+          peer.bridgeNetwork = net;
+        })
+    ).then((outcomes) => {
+      if (outcomes.some((o) => o.status === 'fulfilled')) {
+        renderAgentMeshTab();
+      }
+    });
   } catch (err) {
     addTrace('Boot Error', err.message, 'error');
     showError(`Runtime initialization error: ${err.message}`);
