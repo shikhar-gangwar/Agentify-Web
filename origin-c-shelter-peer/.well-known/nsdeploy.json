@@ -5,7 +5,14 @@
   "identity": "shelter_availability",
   "manifest": "agent-manifest.json",
   "bridge": "bridge/action-bridge.html",
-  "networks": ["shelter_availability.network.json"],
-  "exports": ["agent-manifest.json", "links.json"],
+  "networks": [
+    "shelter_availability.network.json"
+  ],
+  "exports": [
+    "agent-manifest.json",
+    ".well-known/agent-manifest.json",
+    "shelter_availability.network.json",
+    "links.json"
+  ],
   "imports": []
 }
