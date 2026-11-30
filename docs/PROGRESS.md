@@ -9,7 +9,7 @@
 | Dimension | Current State |
 | :--- | :--- |
 | **Build Phase** | **Segments 0–5 Complete** · Ready for **Segment 6 (Public HTTPS Deploy & Live Otari Verification)** |
-| **Test Suite** | **73 / 73 passing** across 13 suites (`< 600ms` local run) |
+| **Test Suite** | **75 / 75 passing** across 13 suites (`< 800ms` local run) |
 | **Origin Consistency** | `node scripts/configure-origins.mjs --check` passing across `:8001`, `:8002`, `:8003` |
 | **CI Pipeline** | GitHub Actions ([`.github/workflows/conformance.yml`](../.github/workflows/conformance.yml)) configured for Node 20 + Python 3.11 |
 | **Public Repository** | [`https://github.com/shikhar-gangwar/Agentify-Web`](https://github.com/shikhar-gangwar/Agentify-Web) (`main`) |
@@ -26,7 +26,7 @@
 | **Segment 2** | Independent Cross-Origin Peers (`:8002`, `:8003`) | **Done** | `origin-b-clinic-peer/` (7 clinics), `origin-c-shelter-peer/` (8 shelters) across 6 cities, CORS `_headers`, `.well-known/*`, `nsdeploy-actions-v1` bridges, peer status landing pages |
 | **Segment 3** | Reusable OSS Privacy Package (`@aidmesh/private-filter`) | **Done** | Zero-dependency ESM `packages/private-filter/index.mjs`, `README.md`, `package.json`, `test.mjs`, byte-identical copy in `origin-a-concierge/lib/private-filter.mjs` |
 | **Segment 4** | Agentic UX, Motion & Conversational Planning | **Done** | `lib/agent-planner.mjs` (`website_parse_intent`, `website_answer_followup`), `lib/synthesizer.mjs`, `lib/i18n.mjs` (`EN`/`ES`), `runtime/ui.js`, glassmorphic responsive `styles.css`, SVG Agent Mesh tab, Consent Card, Judge Security Sandbox |
-| **Segment 5** | Automated Spec, Bridge, BYOK & Latency Verification | **Done** | Expanded to **73/73** tests across 6 files (`private-filter/test.mjs`, `conformance.test.mjs`, `bridge-execution.test.mjs`, `runtime-and-byok.test.mjs`, `configure-origins.test.mjs`, `http-and-bridge.test.mjs`), `verify-live-origins.mjs`, `browser-e2e.mjs`, dual-stack server `<50ms` avg latency |
+| **Segment 5** | Automated Spec, Bridge, BYOK & Latency Verification | **Done** | Expanded to **75/75** tests across 6 files (`private-filter/test.mjs`, `conformance.test.mjs`, `bridge-execution.test.mjs`, `runtime-and-byok.test.mjs`, `configure-origins.test.mjs`, `http-and-bridge.test.mjs`), `verify-live-origins.mjs`, `browser-e2e.mjs`, dual-stack server `<50ms` avg latency |
 | **Segment 6** | Public Multi-Origin HTTPS Deploy & Live Otari Test | **Next** | Deploy Origins A/B/C to 3 HTTPS static hosts, run `configure-origins.mjs`, test live `https://api.otari.ai/api/v1` key in Incognito, update `docs/OTARI_FEEDBACK.md` |
 | **Segment 7** | Demo Video, Screenshots & Devpost Submission | **Pending** | Record `<= 1:45` human-narrated YouTube demo (`docs/DEMO_SCRIPT.md`), capture 7 1080p screenshots, submit on Devpost (`docs/DEVPOST_SUBMISSION.md`) |
 
@@ -59,10 +59,10 @@
 
 ### D. Performance & Automated Verification
 - **Low-latency local serving**: `scripts/dev-cors-server.py` binds dual-stack IPv4 (`127.0.0.1`) + IPv6 (`::1`) HTTP/1.1 keep-alive listeners without reverse-DNS lookups, adds explicit UTF-8 and `image/svg+xml` MIME mappings, and pairs with 9 `<link rel="modulepreload">` tags in `origin-a-concierge/index.html`.
-- **Automated test coverage (73/73 passing across 13 suites)**:
+- **Automated test coverage (75/75 passing across 13 suites)**:
   - `packages/private-filter/test.mjs` — 6 unit tests (cloning, type checks, recursive secret blocking, civic allowlisting, canonical SHA-256, `filterWithAudit` fail-closed).
-  - `tests/conformance.test.mjs` — 55 static spec, manifest parity, dangling-ref, `configure-origins` consistency, byte-parity, `_assertAllowedPeer`, `EN`/`ES` i18n parity, bilingual synthesizer, `agent-planner` edge-case, bridge action, multi-city dataset, `modulepreload`, and secret-hygiene tests.
-  - `tests/bridge-execution.test.mjs` — 3 VM-isolated execution tests running all three `action-bridge.html` files (`lookup_clinics`, `lookup_shelters`, `ping`, `get_capabilities`, `discover_network`, Origin A `read_sly_data` block, and rogue `event.origin` rejection).
+  - `tests/conformance.test.mjs` — 56 static spec, manifest parity, multi-hop `max_hop_depth: 1` parity, dangling-ref, `configure-origins` consistency, byte-parity, `_assertAllowedPeer`, `EN`/`ES` i18n parity, bilingual synthesizer, `agent-planner` edge-case, bridge action, multi-city dataset, `modulepreload`, and secret-hygiene tests.
+  - `tests/bridge-execution.test.mjs` — 4 VM-isolated execution tests running all three `action-bridge.html` files (`lookup_clinics`, `lookup_shelters`, live `max_hop_depth: 1` B→C non-PII handoff + recursion guard, `ping`, `get_capabilities`, `discover_network`, Origin A `read_sly_data` block, and rogue `event.origin` rejection).
   - `tests/runtime-and-byok.test.mjs` — 4 tests verifying `resolvePeerAction()` capability routing, `runner.js` tool table execution, SSE streaming Otari BYOK (`stream: true`), HTTP error fallback, and inline PII quarantine before LLM fetch.
   - `tests/configure-origins.test.mjs` — 1 isolated temp-workspace test verifying HTTPS `--origin-a/b/c` rewriting and `--reset-local` consistency.
   - `tests/http-and-bridge.test.mjs` — 4 live server tests spawning `dev-cors-server.py` on isolated ports `18001–18003` to verify HTTP `200`, `Access-Control-Allow-Origin: *`, strict MIME types, `OPTIONS` `204` preflight, `< 50ms` average dual-stack latency, and `scripts/verify-live-origins.mjs`.

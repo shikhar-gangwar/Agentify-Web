@@ -8,7 +8,7 @@
 [![Spec: Open Agentic Web v0.2](https://img.shields.io/badge/Open_Agentic_Web-v0.2-0369a1?style=flat-square)](docs/ARCHITECTURE.md)
 [![Runtime: Zero Backend](https://img.shields.io/badge/Backend_Required-Zero-16a34a?style=flat-square)](#architecture--privacy-boundary)
 [![Mode: Zero-Key Ready](https://img.shields.io/badge/API_Key-Zero--Key_Ready_%2B_Otari_BYOK-d97706?style=flat-square)](#optional-ai-reasoning-zero-key--mozilla-otari-byok)
-[![Tests: 73 Passing](https://img.shields.io/badge/Verified_Tests-73%2F73_Passing-15803d?style=flat-square)](#quick-start)
+[![Tests: 75 Passing](https://img.shields.io/badge/Verified_Tests-75%2F75_Passing-15803d?style=flat-square)](#quick-start)
 [![CI: Conformance](https://img.shields.io/badge/CI-GitHub_Actions-2088ff?style=flat-square)](.github/workflows/conformance.yml)
 
 [Quick Start](#quick-start) &middot; [30-Second Judge Tour](#30-second-judge-tour) &middot; [Architecture](#architecture--privacy-boundary) &middot; [Security Model](#privacy--security-model) &middot; [Make It More Agentic](#making-the-project-more-agentic) &middot; [Docs](#documentation--resources)
@@ -35,7 +35,7 @@ People seeking emergency shelter or free medical care should never have to hand 
 No `npm install`, bundlers, Python frameworks, or API keys required (**Node.js 18+** & **Python 3+**).
 
 ```bash
-# 1. Run all 73 unit, conformance, bridge-execution, BYOK & live HTTP latency tests
+# 1. Run all 75 unit, conformance, bridge-execution, BYOK & live HTTP latency tests
 node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/bridge-execution.test.mjs tests/runtime-and-byok.test.mjs tests/configure-origins.test.mjs tests/http-and-bridge.test.mjs
 
 # 2. Verify origin URL & bridge allowlist consistency
@@ -251,9 +251,9 @@ AidMesh is wired as a working 3-origin Open Agentic Web mesh today, and its stat
 </details>
 
 <details>
-<summary><strong>4. Enable Multi-Hop Peer-to-Peer Agent Handoffs (Planned Next-Tier)</strong></summary>
+<summary><strong>4. Multi-Hop B&harr;C Peer Handoffs (Implemented)</strong></summary>
 
-- Populate [origin-b-clinic-peer/links.json](origin-b-clinic-peer/links.json) (currently `{}`) with `"shelter_peer": "http://localhost:8003/shelter_availability"` and list `:8003` in Origin B's `allowed_peers` so the clinic agent can request co-located shelter bed availability on non-PII criteria, while Origin A continues blocking `read_sly_data` cross-origin access.
+- [origin-b-clinic-peer/links.json](origin-b-clinic-peer/links.json) binds `"shelter_peer"` to Origin C with `max_hop_depth: 1`, and [origin-b-clinic-peer/bridge/action-bridge.html](origin-b-clinic-peer/bridge/action-bridge.html) performs a non-PII (`city`, `ada_required`, `language` only) co-located shelter lookup on Origin C, surfaced inside Origin A's Consent Card, clinic match cards, and Agent Mesh SVG topology while Origin A blocks `read_sly_data`.
 
 </details>
 
@@ -277,7 +277,7 @@ AidMesh is wired as a working 3-origin Open Agentic Web mesh today, and its stat
 | Phase | Target Deliverable | Impact on Judging Criteria |
 | :--- | :--- | :--- |
 | **Go-Live Gate** | Deploy Origins A/B/C to 3 HTTPS static hosts, run `configure-origins.mjs`, verify with `verify-live-origins.mjs`, and record live Otari observations in [docs/OTARI_FEEDBACK.md](docs/OTARI_FEEDBACK.md) | Satisfies **Stage One Pass/Fail Gate** (public live URL + Open Agentic Web compliance + Otari feedback) |
-| **Civic Mesh Expansion** | Add `origin-d-food-peer/` (food pantries) + OpenReferral HSDS JSON adapter + multi-hop B↔C handoff (`origin-b-clinic-peer/links.json`) | Multiplies **Technological Implementation** & **Quality of the Idea** |
+| **Civic Mesh Expansion** | Add `origin-d-food-peer/` (food pantries) + OpenReferral HSDS JSON adapter (multi-hop B↔C handoff already live!) | Multiplies **Technological Implementation** & **Quality of the Idea** |
 | **OSS Ecosystem & Accessibility** | Publish `@aidmesh/private-filter` to npm + add compact `@media print` wallet card summary | Boosts **Potential Impact** & **Design** |
 
 > [!NOTE]
