@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "protocol": "nsdeploy-link/v1",
+  "site_url": "http://localhost:8002/",
+  "identity": "clinic_eligibility",
+  "manifest": "agent-manifest.json",
+  "bridge": "bridge/action-bridge.html",
+  "networks": ["clinic_eligibility.network.json"],
+  "exports": ["agent-manifest.json", "links.json"],
+  "imports": []
+}

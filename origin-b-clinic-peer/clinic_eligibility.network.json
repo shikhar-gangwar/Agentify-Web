@@ -1,0 +1,19 @@
+{
+  "name": "clinic_eligibility",
+  "sly_data_schema": {
+    "sanitized_query": {
+      "type": "object",
+      "description": "Allowlisted non-PII eligibility parameters received from consented peer callers"
+    }
+  },
+  "agents": [
+    {
+      "name": "clinic_lookup_agent",
+      "type": "frontend",
+      "function": "Evaluates clinic availability and age/insurance eligibility from local clinics.json",
+      "instructions": "Accept only allowlisted query fields (city, age, uninsured, needs) via validated action bridge callers and return public clinic records.",
+      "middleware": ["origin_allowlist_guard", "zero_pii_retention"],
+      "actions": ["lookup_clinics", "ping"]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "spec_version": "0.2",
+  "name": "clinic_eligibility",
+  "front_man": "clinic_lookup_agent",
+  "network_definition_path": "clinic_eligibility.network.json",
+  "brand": {
+    "name": "Portland Community Free Clinics",
+    "url": "http://localhost:8002",
+    "description": "Independent civic healthcare eligibility and clinic lookup peer"
+  },
+  "networks": [
+    {
+      "name": "clinic_eligibility",
+      "front_man": "clinic_lookup_agent",
+      "description": "Evaluates clinic availability and age/insurance eligibility without PII retention",
+      "network_definition_path": "/clinic_eligibility.network.json",
+      "tags": ["healthcare", "eligibility", "peer"]
+    }
+  ],
+  "llm_router": {
+    "endpoint": "https://api.otari.ai/api/v1",
+    "mode": "deterministic_local",
+    "supported_providers": ["otari", "openai"]
+  },
+  "peer_policy": "restricted",
+  "allowed_peers": [
+    "http://localhost:8001"
+  ],
+  "sly_data_policy": {
+    "isolation_level": "strict",
+    "allow_external_leak": false
+  },
+  "actions": {
+    "bridge": "bridge/action-bridge.html",
+    "modules": [
+      {
+        "name": "lookup_clinics",
+        "description": "Filter local clinic availability by city, age eligibility, uninsured status, and needed service"
+      }
+    ]
+  },
+  "capabilities": {
+    "input_content_types": ["application/json"],
+    "output_content_types": ["application/json"]
+  }
+}

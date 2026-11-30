@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>AidMesh Action Bridge – Clinic Peer</title></head>
+<body>
+<script>
+// action-bridge.html – Cross-origin iframe bridge for Clinic Eligibility Peer
+// Protocol: nsdeploy-actions-v1
+// SPDX-License-Identifier: Apache-2.0
+
+const ALLOWED_ORIGINS = new Set([
+  'http://localhost:8001',
+  'http://localhost:8002',
+  'http://localhost:8003',
+  'http://127.0.0.1:8001',
+  'http://127.0.0.1:8002',
+  'http://127.0.0.1:8003'
+]);
+
+function _assertAllowedOrigin(origin) {
+  if (!ALLOWED_ORIGINS.has(origin)) {
+    throw new Error(`Origin not allowed: ${origin}`);
+  }
+}
+
+const dataReady = fetch('../data/clinics.json')
+  .then((r) => {
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  })
+  .catch((e) => {
+    console.warn('Clinic bridge: failed loading clinics.json', e);
+    return [];
+  });
+
+const actions = {
+  lookup_clinics: async (params = {}) => {
+    const t0 = performance.now();
+    const clinics = await dataReady;
+    const cityQuery = typeof params.city === 'string' ? params.city.trim().toLowerCase() : '';
+    const ageNum = params.age !== undefined && params.age !== '' && !Number.isNaN(Number(params.age))
+      ? Number(params.age)
+      : null;
+    const uninsured = params.uninsured === true || params.uninsured === 'true' || params.uninsured === 'yes';
+    const languagePref = typeof params.language === 'string' ? params.language.trim().toLowerCase() : '';
+    const adaRequired = params.ada_required === true || params.ada_required === 'true';
+
+    let candidates = clinics;
+    if (cityQuery) {
+      candidates = clinics.filter((c) => String(c.city || '').toLowerCase().includes(cityQuery));
+    }
+
+    const evaluated = candidates.map((clinic) => {
+      const minAge = clinic.eligibility?.min_age ?? 0;
+      const ageOk = ageNum === null ? true : ageNum >= minAge;
+      const acceptsUninsured = clinic.accepts_uninsured !== false;
+      const insuranceOk = !uninsured || acceptsUninsured;
+      const adaOk = !adaRequired || clinic.ada_accessible !== false;
+      const languageMatch = !languagePref || (clinic.languages || []).some((l) => l.toLowerCase().includes(languagePref));
+      const eligible = ageOk && insuranceOk && adaOk;
+
+      let eligibility_note = 'Eligible';
+      if (!ageOk) {
+        eligibility_note = `Requires age ${minAge}+`;
+      } else if (!insuranceOk) {
+        eligibility_note = 'Insurance required';
+      } else if (!adaOk) {
+        eligibility_note = 'Limited ADA access';
+      } else if (languagePref && languageMatch) {
+        eligibility_note = `Eligible · ${params.language} available`;
+      } else if (clinic.eligibility?.max_income_pct_fpl) {
+        eligibility_note = `Eligible (up to ${clinic.eligibility.max_income_pct_fpl}% FPL)`;
+      }
+
+      const score = (eligible ? 100 : 0) + (languageMatch ? 20 : 0) + (clinic.walk_in ? 10 : 0);
+
+      return {
+        ...clinic,
+        kind: 'clinic',
+        peer_origin: window.location.origin,
+        eligible,
+        language_match: languageMatch,
+        eligibility_note,
+        _score: score,
+      };
+    });
+
+    evaluated.sort((a, b) => b._score - a._score || (b.beds_or_slots || 0) - (a.beds_or_slots || 0));
+
+    return {
+      origin: window.location.origin,
+      peer: 'clinic_eligibility',
+      action: 'lookup_clinics',
+      received_fields: Object.keys(params || {}),
+      total_evaluated: clinics.length,
+      duration_ms: Math.round((performance.now() - t0) * 10) / 10,
+      matches: evaluated.map(({ _score, ...rest }) => rest),
+    };
+  },
+  ping: () => ({
+    status: 'ok',
+    origin: window.location.origin,
+    identity: 'clinic_eligibility',
+  }),
+};
+
+window.addEventListener('message', async (event) => {
+  try {
+    _assertAllowedOrigin(event.origin);
+  } catch (err) {
+    console.warn('Clinic bridge: rejected message from', event.origin);
+    return;
+  }
+
+  if (!event.data || event.data.type !== 'nsdeploy-actions-v1') return;
+
+  const requestId = event.data.requestId || null;
+  const action = event.data.action || event.data.payload?.action;
+  const params = event.data.action
+    ? (event.data.payload ?? event.data.params ?? {})
+    : (event.data.payload?.params ?? event.data.params ?? {});
+
+  const handler = actions[action];
+  let result;
+  if (handler) {
+    try {
+      result = await handler(params);
+    } catch (err) {
+      result = { error: err.message };
+    }
+  } else {
+    result = { error: `Unknown action: ${action}` };
+  }
+
+  event.source.postMessage(
+    { type: 'nsdeploy-response', requestId, action, result, payload: result },
+    event.origin
+  );
+});
+</script>
+</body>
+</html>
