@@ -8,9 +8,10 @@
 [![Spec: Open Agentic Web v0.2](https://img.shields.io/badge/Open_Agentic_Web-v0.2-0369a1?style=flat-square)](docs/ARCHITECTURE.md)
 [![Runtime: Zero Backend](https://img.shields.io/badge/Backend_Required-Zero-16a34a?style=flat-square)](#architecture--privacy-boundary)
 [![Mode: Zero-Key Ready](https://img.shields.io/badge/API_Key-Zero--Key_Ready_%2B_Otari_BYOK-d97706?style=flat-square)](#optional-ai-reasoning-zero-key--mozilla-otari-byok)
-[![Tests: 64 Passing](https://img.shields.io/badge/Verified_Tests-64%2F64_Passing-15803d?style=flat-square)](#quick-start)
+[![Tests: 73 Passing](https://img.shields.io/badge/Verified_Tests-73%2F73_Passing-15803d?style=flat-square)](#quick-start)
+[![CI: Conformance](https://img.shields.io/badge/CI-GitHub_Actions-2088ff?style=flat-square)](.github/workflows/conformance.yml)
 
-[Quick Start](#quick-start) &middot; [30-Second Judge Tour](#30-second-judge-tour) &middot; [Architecture](#architecture--privacy-boundary) &middot; [Security Model](#privacy--security-model) &middot; [Make It More Agentic](#making-the-project-more-agentic) &middot; [Docs](docs/WINNING_ROADMAP.md)
+[Quick Start](#quick-start) &middot; [30-Second Judge Tour](#30-second-judge-tour) &middot; [Architecture](#architecture--privacy-boundary) &middot; [Security Model](#privacy--security-model) &middot; [Make It More Agentic](#making-the-project-more-agentic) &middot; [Docs](#documentation--resources)
 
 </div>
 
