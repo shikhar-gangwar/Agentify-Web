@@ -33,12 +33,12 @@ export function normalizeOrigin(urlStr) {
   return u.origin;
 }
 
-function readJson(relPath) {
-  return JSON.parse(readFileSync(join(ROOT, relPath), 'utf-8'));
+function readJson(relPath, rootDir = ROOT) {
+  return JSON.parse(readFileSync(join(rootDir, relPath), 'utf-8'));
 }
 
-function writeJson(relPath, obj) {
-  writeFileSync(join(ROOT, relPath), `${JSON.stringify(obj, null, 2)}\n`, 'utf-8');
+function writeJson(relPath, obj, rootDir = ROOT) {
+  writeFileSync(join(rootDir, relPath), `${JSON.stringify(obj, null, 2)}\n`, 'utf-8');
 }
 
 function buildAllowedOriginList({ originA, originB, originC }) {
@@ -49,8 +49,8 @@ function buildAllowedOriginList({ originA, originB, originC }) {
   return Array.from(new Set(list));
 }
 
-function updateBridgeAllowedOrigins(relPath, originsList) {
-  const full = join(ROOT, relPath);
+function updateBridgeAllowedOrigins(relPath, originsList, rootDir = ROOT) {
+  const full = join(rootDir, relPath);
   const src = readFileSync(full, 'utf-8');
   const formatted = originsList.map((o) => `  '${o}'`).join(',\n');
   const replacement = `const ALLOWED_ORIGINS = new Set([\n${formatted}\n]);`;
@@ -61,64 +61,64 @@ function updateBridgeAllowedOrigins(relPath, originsList) {
   writeFileSync(full, updated, 'utf-8');
 }
 
-export function applyOriginConfiguration({ originA, originB, originC }) {
+export function applyOriginConfiguration({ originA, originB, originC, rootDir = ROOT }) {
   const a = normalizeOrigin(originA);
   const b = normalizeOrigin(originB);
   const c = normalizeOrigin(originC);
 
   // Origin A
-  const manifestA = readJson('origin-a-concierge/agent-manifest.json');
+  const manifestA = readJson('origin-a-concierge/agent-manifest.json', rootDir);
   manifestA.brand.url = a;
   manifestA.allowed_peers = [b, c];
-  writeJson('origin-a-concierge/agent-manifest.json', manifestA);
-  writeJson('origin-a-concierge/.well-known/agent-manifest.json', manifestA);
+  writeJson('origin-a-concierge/agent-manifest.json', manifestA, rootDir);
+  writeJson('origin-a-concierge/.well-known/agent-manifest.json', manifestA, rootDir);
 
-  const nsA = readJson('origin-a-concierge/.well-known/nsdeploy.json');
+  const nsA = readJson('origin-a-concierge/.well-known/nsdeploy.json', rootDir);
   nsA.site_url = `${a}/`;
   nsA.imports = [b, c];
-  writeJson('origin-a-concierge/.well-known/nsdeploy.json', nsA);
+  writeJson('origin-a-concierge/.well-known/nsdeploy.json', nsA, rootDir);
 
   writeJson('origin-a-concierge/links.json', {
     clinic_peer: `${b}/clinic_eligibility`,
     shelter_peer: `${c}/shelter_availability`,
-  });
+  }, rootDir);
 
   // Origin B
-  const manifestB = readJson('origin-b-clinic-peer/agent-manifest.json');
+  const manifestB = readJson('origin-b-clinic-peer/agent-manifest.json', rootDir);
   manifestB.brand.url = b;
   manifestB.allowed_peers = [a];
-  writeJson('origin-b-clinic-peer/agent-manifest.json', manifestB);
-  writeJson('origin-b-clinic-peer/.well-known/agent-manifest.json', manifestB);
+  writeJson('origin-b-clinic-peer/agent-manifest.json', manifestB, rootDir);
+  writeJson('origin-b-clinic-peer/.well-known/agent-manifest.json', manifestB, rootDir);
 
-  const nsB = readJson('origin-b-clinic-peer/.well-known/nsdeploy.json');
+  const nsB = readJson('origin-b-clinic-peer/.well-known/nsdeploy.json', rootDir);
   nsB.site_url = `${b}/`;
-  writeJson('origin-b-clinic-peer/.well-known/nsdeploy.json', nsB);
+  writeJson('origin-b-clinic-peer/.well-known/nsdeploy.json', nsB, rootDir);
 
   // Origin C
-  const manifestC = readJson('origin-c-shelter-peer/agent-manifest.json');
+  const manifestC = readJson('origin-c-shelter-peer/agent-manifest.json', rootDir);
   manifestC.brand.url = c;
   manifestC.allowed_peers = [a];
-  writeJson('origin-c-shelter-peer/agent-manifest.json', manifestC);
-  writeJson('origin-c-shelter-peer/.well-known/agent-manifest.json', manifestC);
+  writeJson('origin-c-shelter-peer/agent-manifest.json', manifestC, rootDir);
+  writeJson('origin-c-shelter-peer/.well-known/agent-manifest.json', manifestC, rootDir);
 
-  const nsC = readJson('origin-c-shelter-peer/.well-known/nsdeploy.json');
+  const nsC = readJson('origin-c-shelter-peer/.well-known/nsdeploy.json', rootDir);
   nsC.site_url = `${c}/`;
-  writeJson('origin-c-shelter-peer/.well-known/nsdeploy.json', nsC);
+  writeJson('origin-c-shelter-peer/.well-known/nsdeploy.json', nsC, rootDir);
 
   // Bridges
   const allowList = buildAllowedOriginList({ originA: a, originB: b, originC: c });
-  updateBridgeAllowedOrigins('origin-a-concierge/bridge/action-bridge.html', allowList);
-  updateBridgeAllowedOrigins('origin-b-clinic-peer/bridge/action-bridge.html', allowList);
-  updateBridgeAllowedOrigins('origin-c-shelter-peer/bridge/action-bridge.html', allowList);
+  updateBridgeAllowedOrigins('origin-a-concierge/bridge/action-bridge.html', allowList, rootDir);
+  updateBridgeAllowedOrigins('origin-b-clinic-peer/bridge/action-bridge.html', allowList, rootDir);
+  updateBridgeAllowedOrigins('origin-c-shelter-peer/bridge/action-bridge.html', allowList, rootDir);
 
   return { originA: a, originB: b, originC: c };
 }
 
-export function checkOriginConsistency() {
-  const manifestA = readJson('origin-a-concierge/agent-manifest.json');
-  const manifestB = readJson('origin-b-clinic-peer/agent-manifest.json');
-  const manifestC = readJson('origin-c-shelter-peer/agent-manifest.json');
-  const linksA = readJson('origin-a-concierge/links.json');
+export function checkOriginConsistency(rootDir = ROOT) {
+  const manifestA = readJson('origin-a-concierge/agent-manifest.json', rootDir);
+  const manifestB = readJson('origin-b-clinic-peer/agent-manifest.json', rootDir);
+  const manifestC = readJson('origin-c-shelter-peer/agent-manifest.json', rootDir);
+  const linksA = readJson('origin-a-concierge/links.json', rootDir);
 
   const urlA = normalizeOrigin(manifestA.brand.url);
   const urlB = normalizeOrigin(manifestB.brand.url);
@@ -134,16 +134,16 @@ export function checkOriginConsistency() {
     throw new Error('Origin A links.json destinations do not match Origin B & C URLs');
   }
   for (const dir of ['origin-a-concierge', 'origin-b-clinic-peer', 'origin-c-shelter-peer']) {
-    const wkPath = join(ROOT, dir, '.well-known', 'agent-manifest.json');
+    const wkPath = join(rootDir, dir, '.well-known', 'agent-manifest.json');
     if (!existsSync(wkPath)) {
       throw new Error(`Missing .well-known/agent-manifest.json in ${dir}`);
     }
-    const rootRaw = readFileSync(join(ROOT, dir, 'agent-manifest.json'), 'utf-8');
+    const rootRaw = readFileSync(join(rootDir, dir, 'agent-manifest.json'), 'utf-8');
     const wkRaw = readFileSync(wkPath, 'utf-8');
     if (rootRaw !== wkRaw) {
       throw new Error(`${dir}/.well-known/agent-manifest.json is out of sync with agent-manifest.json`);
     }
-    const bridgeHtml = readFileSync(join(ROOT, dir, 'bridge', 'action-bridge.html'), 'utf-8');
+    const bridgeHtml = readFileSync(join(rootDir, dir, 'bridge', 'action-bridge.html'), 'utf-8');
     for (const expectedOrigin of [urlA, urlB, urlC]) {
       if (!bridgeHtml.includes(`'${expectedOrigin}'`)) {
         throw new Error(`${dir}/bridge/action-bridge.html ALLOWED_ORIGINS missing ${expectedOrigin}`);
