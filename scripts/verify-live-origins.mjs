@@ -83,7 +83,10 @@ export async function verifyLiveOrigins({
 
   const report = [];
   let manifestA = null;
+  let manifestB = null;
+  let manifestC = null;
   let linksA = null;
+  let linksB = null;
 
   for (const spec of specs) {
     const t0 = performance.now();
@@ -160,6 +163,11 @@ export async function verifyLiveOrigins({
     if (spec.identity === 'aidmesh_concierge') {
       manifestA = manifest;
       linksA = links;
+    } else if (spec.identity === 'clinic_eligibility') {
+      manifestB = manifest;
+      linksB = links;
+    } else if (spec.identity === 'shelter_availability') {
+      manifestC = manifest;
     }
 
     report.push({
@@ -174,8 +182,17 @@ export async function verifyLiveOrigins({
     if (!manifestA.allowed_peers.includes(specs[1].origin) || !manifestA.allowed_peers.includes(specs[2].origin)) {
       throw new Error('Origin A allowed_peers does not include live Origin B and Origin C URLs');
     }
+    if (!manifestB.allowed_peers.includes(specs[0].origin) || !manifestB.allowed_peers.includes(specs[2].origin)) {
+      throw new Error('Origin B allowed_peers does not include Origin A and Origin C URLs');
+    }
+    if (!manifestC.allowed_peers.includes(specs[0].origin) || !manifestC.allowed_peers.includes(specs[1].origin)) {
+      throw new Error('Origin C allowed_peers does not include Origin A and Origin B URLs');
+    }
     if (normalizeOrigin(linksA.clinic_peer) !== specs[1].origin || normalizeOrigin(linksA.shelter_peer) !== specs[2].origin) {
       throw new Error('Origin A links.json does not point to live Origin B and Origin C URLs');
+    }
+    if (normalizeOrigin(linksB.shelter_peer) !== specs[2].origin) {
+      throw new Error('Origin B links.json does not point to live Origin C URL');
     }
   }
 

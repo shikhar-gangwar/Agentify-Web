@@ -86,18 +86,23 @@ export function applyOriginConfiguration({ originA, originB, originC, rootDir = 
   // Origin B
   const manifestB = readJson('origin-b-clinic-peer/agent-manifest.json', rootDir);
   manifestB.brand.url = b;
-  manifestB.allowed_peers = [a];
+  manifestB.allowed_peers = [a, c];
   writeJson('origin-b-clinic-peer/agent-manifest.json', manifestB, rootDir);
   writeJson('origin-b-clinic-peer/.well-known/agent-manifest.json', manifestB, rootDir);
 
   const nsB = readJson('origin-b-clinic-peer/.well-known/nsdeploy.json', rootDir);
   nsB.site_url = `${b}/`;
+  nsB.imports = [c];
   writeJson('origin-b-clinic-peer/.well-known/nsdeploy.json', nsB, rootDir);
+
+  writeJson('origin-b-clinic-peer/links.json', {
+    shelter_peer: `${c}/shelter_availability`,
+  }, rootDir);
 
   // Origin C
   const manifestC = readJson('origin-c-shelter-peer/agent-manifest.json', rootDir);
   manifestC.brand.url = c;
-  manifestC.allowed_peers = [a];
+  manifestC.allowed_peers = [a, b];
   writeJson('origin-c-shelter-peer/agent-manifest.json', manifestC, rootDir);
   writeJson('origin-c-shelter-peer/.well-known/agent-manifest.json', manifestC, rootDir);
 
@@ -119,6 +124,8 @@ export function checkOriginConsistency(rootDir = ROOT) {
   const manifestB = readJson('origin-b-clinic-peer/agent-manifest.json', rootDir);
   const manifestC = readJson('origin-c-shelter-peer/agent-manifest.json', rootDir);
   const linksA = readJson('origin-a-concierge/links.json', rootDir);
+  const linksB = readJson('origin-b-clinic-peer/links.json', rootDir);
+  const nsB = readJson('origin-b-clinic-peer/.well-known/nsdeploy.json', rootDir);
 
   const urlA = normalizeOrigin(manifestA.brand.url);
   const urlB = normalizeOrigin(manifestB.brand.url);
@@ -127,11 +134,17 @@ export function checkOriginConsistency(rootDir = ROOT) {
   if (!manifestA.allowed_peers.includes(urlB) || !manifestA.allowed_peers.includes(urlC)) {
     throw new Error('Origin A allowed_peers does not match Origin B & C brand URLs');
   }
-  if (!manifestB.allowed_peers.includes(urlA) || !manifestC.allowed_peers.includes(urlA)) {
-    throw new Error('Peer allowed_peers does not match Origin A brand URL');
+  if (!manifestB.allowed_peers.includes(urlA) || !manifestB.allowed_peers.includes(urlC)) {
+    throw new Error('Origin B allowed_peers must include Origin A and Origin C for multi-hop');
+  }
+  if (!manifestC.allowed_peers.includes(urlA) || !manifestC.allowed_peers.includes(urlB)) {
+    throw new Error('Origin C allowed_peers must include Origin A and Origin B for multi-hop');
   }
   if (normalizeOrigin(linksA.clinic_peer) !== urlB || normalizeOrigin(linksA.shelter_peer) !== urlC) {
     throw new Error('Origin A links.json destinations do not match Origin B & C URLs');
+  }
+  if (normalizeOrigin(linksB.shelter_peer) !== urlC || !(nsB.imports || []).includes(urlC)) {
+    throw new Error('Origin B links.json / nsdeploy.json must point to Origin C for multi-hop');
   }
   for (const dir of ['origin-a-concierge', 'origin-b-clinic-peer', 'origin-c-shelter-peer']) {
     const wkPath = join(rootDir, dir, '.well-known', 'agent-manifest.json');
