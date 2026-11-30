@@ -70,9 +70,52 @@ export function deterministicSynthesize({ query = {}, clinics = [], shelters = [
   };
 }
 
+function parseSynthesisLines(content) {
+  return String(content || '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^[-*•\d.)\s]+/, '').trim())
+    .filter(Boolean);
+}
+
+async function readStreamingCompletion(res, onToken) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let fullText = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() || '';
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line.startsWith('data:')) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === '[DONE]') continue;
+      try {
+        const parsed = JSON.parse(payload);
+        const delta = parsed?.choices?.[0]?.delta?.content ?? parsed?.choices?.[0]?.message?.content ?? '';
+        if (delta) {
+          fullText += delta;
+          if (typeof onToken === 'function') {
+            onToken(fullText, parseSynthesisLines(fullText));
+          }
+        }
+      } catch {
+        // Ignore malformed partial SSE keep-alive comments
+      }
+    }
+  }
+  return fullText.trim();
+}
+
 /**
  * Optional BYOK LLM synthesis via Mozilla Otari (https://api.otari.ai/api/v1)
- * or any OpenAI-compatible chat completions endpoint.
+ * or any OpenAI-compatible chat completions endpoint (supports SSE streaming when onToken is provided).
  * Strictly passes ONLY anonymized query & peer match results; apiKey stays in sessionStorage only.
  */
 export async function synthesizeMatches({
@@ -83,6 +126,7 @@ export async function synthesizeMatches({
   apiKey = '',
   endpoint = 'https://api.otari.ai/api/v1',
   model = 'openai:gpt-4o-mini',
+  onToken = null,
 }) {
   const baseline = deterministicSynthesize({ query, clinics, shelters, lang });
   const trimmedKey = typeof apiKey === 'string' ? apiKey.trim() : '';
@@ -130,6 +174,7 @@ export async function synthesizeMatches({
 
   const base = (endpoint || 'https://api.otari.ai/api/v1').replace(/\/+$/, '');
   const url = `${base}/chat/completions`;
+  const wantsStream = typeof onToken === 'function';
 
   try {
     const res = await fetch(url, {
@@ -142,6 +187,7 @@ export async function synthesizeMatches({
         model: model || 'openai:gpt-4o-mini',
         temperature: 0.2,
         max_tokens: 260,
+        stream: wantsStream,
         messages: [
           {
             role: 'system',
@@ -159,19 +205,25 @@ export async function synthesizeMatches({
     if (!res.ok) {
       throw new Error(`LLM endpoint returned HTTP ${res.status}`);
     }
-    const data = await res.json();
-    const content = data?.choices?.[0]?.message?.content?.trim();
+
+    const contentType = res.headers?.get?.('content-type') || '';
+    let content = '';
+    if (wantsStream && res.body && contentType.includes('text/event-stream')) {
+      content = await readStreamingCompletion(res, onToken);
+    } else {
+      const data = await res.json();
+      content = data?.choices?.[0]?.message?.content?.trim() || '';
+    }
+
     if (!content) {
       throw new Error('Empty response from LLM endpoint');
     }
 
-    const lines = content
-      .split(/\r?\n/)
-      .map((line) => line.replace(/^[-*•\d.)\s]+/, '').trim())
-      .filter(Boolean);
+    const lines = parseSynthesisLines(content);
 
     return {
       mode: 'byok',
+      streamed: Boolean(wantsStream && contentType.includes('text/event-stream')),
       endpoint: base,
       model: model || 'openai:gpt-4o-mini',
       headline: `${baseline.headline} · AI Concierge Brief`,
