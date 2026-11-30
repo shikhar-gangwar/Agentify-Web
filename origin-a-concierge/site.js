@@ -585,3 +585,445 @@ function renderShell() {
   }
 }
 
+// ── 5. View Sync Helpers ─────────────────────────────────────────────────────
+function switchTab(nextTab) {
+  state.activeTab = nextTab;
+  document.querySelectorAll('.seg-tab').forEach((btn) => {
+    const active = btn.getAttribute('data-tab') === nextTab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  ['matches', 'mesh', 'audit'].forEach((id) => {
+    document.getElementById(`pane-${id}`)?.classList.toggle('hidden', id !== nextTab);
+  });
+}
+
+function setPipelineStep(id, status, msg = '', timeMs = null) {
+  pipelineStatus.set(id, { status, msg, timeMs });
+  renderPipeline();
+}
+
+function resetPipeline() {
+  PIPELINE_STEPS.forEach((s) => pipelineStatus.set(s.id, { status: 'pending', msg: '', timeMs: null }));
+  renderPipeline();
+}
+
+function renderPipeline() {
+  const container = document.getElementById('agent-pipeline');
+  if (!container) return;
+  const values = [...pipelineStatus.values()];
+  const hasStarted = values.some((v) => v.status !== 'pending');
+  if (!hasStarted && !state.busy) {
+    container.classList.add('hidden');
+    return;
+  }
+  container.classList.remove('hidden');
+
+  const doneCount = values.filter((v) => v.status === 'done').length;
+  const pct = Math.round((doneCount / PIPELINE_STEPS.length) * 100);
+  const lang = state.lang;
+
+  container.innerHTML = `
+    <div class="pipeline-progress"><div class="pipeline-progress-fill" style="width:${pct}%"></div></div>
+    <div class="pipeline-row-head">
+      <span>🤖 Neuro-SAN Agent Pipeline (${doneCount}/${PIPELINE_STEPS.length})</span>
+      <button type="button" class="btn btn-link btn-xs" id="toggle-pipeline-steps-btn">
+        ${state.pipelineExpanded ? (lang === 'es' ? 'Ocultar pasos' : 'Hide steps') : (lang === 'es' ? 'Ver pasos' : 'Show steps')}
+      </button>
+    </div>
+    <div class="pipeline-steps-list ${state.pipelineExpanded ? '' : 'hidden'}">
+      ${PIPELINE_STEPS.map((step) => {
+    const st = pipelineStatus.get(step.id);
+    const icon = st.status === 'active'
+      ? '<span style="font-size:0.75rem;animation:spin 0.65s linear infinite;display:inline-block">⟳</span>'
+      : step.icon;
+    const label = lang === 'es' ? step.es : step.en;
+    return `
+          <div class="pipeline-step step-${escapeHTML(st.status)}">
+            <div class="pipeline-step-icon icon-${escapeHTML(st.status)}">${icon}</div>
+            <div class="pipeline-step-body">
+              <span class="pipeline-step-name">${escapeHTML(label)}</span>
+              ${st.msg ? `<span class="pipeline-step-msg">&mdash; ${escapeHTML(st.msg)}</span>` : ''}
+            </div>
+            ${st.timeMs !== null ? `<span class="pipeline-step-time">${st.timeMs}ms</span>` : ''}
+          </div>`;
+  }).join('')}
+    </div>
+  `;
+
+  container.querySelector('#toggle-pipeline-steps-btn')?.addEventListener('click', () => {
+    state.pipelineExpanded = !state.pipelineExpanded;
+    renderPipeline();
+  });
+}
+
+function updatePrivateCountBadge() {
+  const form = document.getElementById('intake-form');
+  const pill = document.getElementById('local-count-pill');
+  if (!form || !pill) return;
+  const filledCount = PRIVATE_SLY_FIELDS.filter((name) => {
+    const el = form.elements[name];
+    return el && String(el.value || '').trim().length > 0;
+  }).length;
+  if (filledCount > 0) {
+    pill.textContent = state.lang === 'es' ? `🔒 ${filledCount} guardados aquí` : `🔒 ${filledCount} locked locally`;
+    pill.classList.remove('hidden');
+  } else {
+    pill.classList.add('hidden');
+  }
+}
+
+function syncCityChips() {
+  const current = (document.getElementById('field-city')?.value || '').trim().toLowerCase();
+  document.querySelectorAll('.city-chip').forEach((chip) => {
+    const chipCity = (chip.getAttribute('data-city') || '').toLowerCase();
+    chip.classList.toggle('active', Boolean(current && chipCity === current));
+  });
+}
+
+function addTrace(step, message, tone = 'info') {
+  const timestamp = new Date().toLocaleTimeString([], {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+  state.trace.push({ timestamp, step, message, tone });
+  const badge = document.getElementById('tab-audit-count');
+  if (badge) badge.textContent = String(state.trace.length);
+  renderTraceList();
+}
+
+function renderTraceList() {
+  const listEl = document.getElementById('trace-list');
+  if (!listEl) return;
+  if (state.trace.length === 0) {
+    listEl.innerHTML = '<li class="trace-item trace-info"><span class="trace-step">Ready</span><span class="trace-msg">Waiting for activity...</span></li>';
+    return;
+  }
+  listEl.innerHTML = state.trace
+    .slice()
+    .reverse()
+    .map(
+      (entry) => `
+        <li class="trace-item trace-${escapeHTML(entry.tone)}">
+          <span class="trace-time">${escapeHTML(entry.timestamp)}</span>
+          <span class="trace-step">${escapeHTML(entry.step)}</span>
+          <span class="trace-msg">${escapeHTML(entry.message)}</span>
+        </li>`
+    )
+    .join('');
+}
+
+function renderAuditVaultSummary() {
+  const box = document.getElementById('audit-vault-summary');
+  if (!box) return;
+  const sly = getSlyData('private_profile') || {};
+  const privateHeld = PRIVATE_SLY_FIELDS.filter((k) => sly[k] !== undefined && sly[k] !== '');
+  const outboundStr = state.lastOutboundPayload
+    ? JSON.stringify(state.lastOutboundPayload)
+    : (state.lang === 'es' ? 'Ninguno enviado aún' : 'None sent yet');
+
+  box.innerHTML = `
+    <div class="audit-split">
+      <div class="audit-card vault">
+        <div class="consent-section-label">${escapeHTML(t(state.lang, 'consentLockedLabel'))}</div>
+        <div style="font-size:0.8rem;color:var(--lock-ink);font-weight:700;">
+          ${privateHeld.length > 0 ? privateHeld.map((k) => `🔒 ${escapeHTML(k)}`).join(' · ') : (state.lang === 'es' ? 'Vacío (0 campos privados)' : 'Empty (0 private fields held)')}
+        </div>
+      </div>
+      <div class="audit-card">
+        <div class="consent-section-label">${escapeHTML(t(state.lang, 'consentSharedLabel'))}</div>
+        <code style="display:block;word-break:break-word;font-size:0.75rem;color:var(--ink-soft);">${escapeHTML(outboundStr)}</code>
+        ${state.lastDigest ? `<div style="margin-top:0.25rem;font-size:0.7rem;color:var(--primary);font-family:ui-monospace,monospace;">SHA-256: ${escapeHTML(state.lastDigest)}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+function showError(msg) {
+  const banner = document.getElementById('form-error-banner');
+  if (!banner) return;
+  if (!msg) {
+    banner.classList.add('hidden');
+    banner.textContent = '';
+    return;
+  }
+  banner.textContent = msg;
+  banner.classList.remove('hidden');
+}
+
+function syncByokUI() {
+  const key = sessionStorage.getItem('otari_key') || '';
+  const endpoint = sessionStorage.getItem('otari_endpoint') || DEFAULT_OTARI_ENDPOINT;
+  const model = sessionStorage.getItem('otari_model') || DEFAULT_OTARI_MODEL;
+
+  const modeBadge = document.getElementById('mode-badge');
+  if (modeBadge) {
+    if (key.trim()) {
+      modeBadge.textContent = `🤖 ${t(state.lang, 'modeByok')}`;
+      modeBadge.className = 'pill pill-byok';
+    } else {
+      modeBadge.textContent = `⚡ ${t(state.lang, 'modeZeroKey')}`;
+      modeBadge.className = 'pill pill-mode';
+    }
+  }
+
+  const epInput = document.getElementById('byok-endpoint');
+  const modelInput = document.getElementById('byok-model');
+  const keyInput = document.getElementById('byok-key');
+  const statusEl = document.getElementById('byok-test-status');
+  if (epInput && !epInput.value) epInput.value = endpoint;
+  if (modelInput && !modelInput.value) modelInput.value = model;
+  if (keyInput) {
+    keyInput.placeholder = key.trim()
+      ? '•••••• (active in sessionStorage — paste new key to replace)'
+      : 'otari_... or sk-...';
+  }
+  if (statusEl && !statusEl.textContent && key.trim()) {
+    statusEl.textContent = 'Session key active in sessionStorage.';
+  }
+}
+
+function renderPeerDiscovery() {
+  const grid = document.getElementById('peer-status-grid');
+  const lat = document.getElementById('discovery-latency');
+  const headerLabel = document.getElementById('header-mesh-label');
+  const headerDot = document.getElementById('header-mesh-dot');
+
+  const onlinePeers = state.peers.filter((p) => p.online).length;
+  const totalNodes = state.peers.length + 1;
+  const onlineTotal = onlinePeers + 1;
+
+  if (headerLabel) {
+    const msText = state.discoveryMs !== null ? ` · ${state.discoveryMs}ms` : '';
+    headerLabel.textContent = `${t(state.lang, 'meshPillPrefix')} (${onlineTotal}/${totalNodes}${msText})`;
+  }
+  if (headerDot) {
+    headerDot.className = `dot ${onlinePeers === state.peers.length ? 'dot-on' : 'dot-off'}`;
+  }
+  if (lat && state.discoveryMs !== null) {
+    lat.textContent = `${state.discoveryMs}ms`;
+  }
+  if (!grid) return;
+
+  const selfChip = `
+    <div class="peer-chip">
+      <div class="peer-chip-top">
+        <span class="dot dot-on"></span>
+        <strong>Origin A &middot; Concierge</strong>
+      </div>
+      <span class="peer-chip-url">${escapeHTML(window.location.origin)}</span>
+    </div>`;
+
+  const peerChips = state.peers
+    .map((p) => {
+      const title = p.manifest?.brand?.name || (p.key === 'clinic_peer' ? 'Clinic Peer' : 'Shelter Peer');
+      return `
+        <div class="peer-chip">
+          <div class="peer-chip-top">
+            <span class="dot ${p.online ? 'dot-on' : 'dot-off'}"></span>
+            <strong>${escapeHTML(title)}</strong>
+          </div>
+          <span class="peer-chip-url">${escapeHTML(p.origin || p.linkUrl)}</span>
+        </div>`;
+    })
+    .join('');
+
+  grid.innerHTML = selfChip + peerChips;
+}
+
+function renderAgentMeshTab() {
+  const container = document.getElementById('mesh-visualizer');
+  if (!container) return;
+
+  const agents = state.network?.agents || [];
+  const selectedName = state.selectedAgentNode || 'intake_coordinator';
+  const selectedAgent = agents.find((a) => a.name === selectedName);
+  const peerClinic = state.peers.find((p) => p.key === 'clinic_peer');
+  const peerShelter = state.peers.find((p) => p.key === 'shelter_peer');
+  const flowingClass = (state.lastClinics.length + state.lastShelters.length > 0 || state.busy) ? 'flowing' : '';
+
+  const toolRows = state.toolTable.flatMap((entry) =>
+    entry.actions.map((act) => ({ agent: entry.name, action: act.name, registered: act.registered }))
+  );
+
+  let inspectorHtml = '';
+  if (selectedName === 'sly_vault') {
+    const sly = getSlyData('private_profile') || {};
+    inspectorHtml = `
+      <h3>🔒 sessionStorage sly_data Vault (Strict On-Device Enclave)</h3>
+      <p>Stores visitor contact info, personal notes, and optional Otari BYOK keys. Enforced via <code>sly_data_policy.isolation_level: "strict"</code> — blocked from LLM prompts and peer bridges.</p>
+      <span class="pill pill-locked">${Object.keys(sly).length} key(s) held strictly in tab session</span>`;
+  } else if (selectedName === 'clinic_peer' || selectedName === 'shelter_peer') {
+    const peer = selectedName === 'clinic_peer' ? peerClinic : peerShelter;
+    inspectorHtml = `
+      <h3>🌐 ${escapeHTML(peer?.manifest?.brand?.name || selectedName)} (${escapeHTML(peer?.origin || 'peer')})</h3>
+      <p>${escapeHTML(peer?.manifest?.brand?.description || 'Independent CORS-enabled peer node.')}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
+        <span class="pill ${peer?.online ? 'pill-ok' : 'pill-warn'}">${peer?.online ? 'CORS Online' : 'Offline'}</span>
+        <span class="pill pill-info">Bridge: nsdeploy-actions-v1</span>
+        <span class="pill pill-privacy">allow_external_leak: false</span>
+      </div>`;
+  } else if (selectedAgent) {
+    inspectorHtml = `
+      <h3>🤖 ${escapeHTML(selectedAgent.name)} <span class="pill pill-info">${escapeHTML(selectedAgent.type)}</span></h3>
+      <p>${escapeHTML(selectedAgent.instructions || selectedAgent.function)}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.55rem;">
+        ${(selectedAgent.middleware || []).map((m) => `<span class="pill pill-muted">middleware: ${escapeHTML(m)}</span>`).join('')}
+      </div>`;
+  } else {
+    inspectorHtml = `<p class="muted">${escapeHTML(t(state.lang, 'nodeSelectHint'))}</p>`;
+  }
+
+  container.innerHTML = `
+    <div class="mesh-canvas">
+      <div class="mesh-nodes-grid">
+        <button type="button" class="mesh-node-btn vault-node ${selectedName === 'sly_vault' ? 'selected' : ''}" data-node="sly_vault">
+          <span class="mesh-node-title">🔒 sly_data Vault</span>
+          <span class="mesh-node-sub">sessionStorage only</span>
+        </button>
+        <button type="button" class="mesh-node-btn ${selectedName === 'intake_coordinator' ? 'selected' : ''}" data-node="intake_coordinator">
+          <span class="mesh-node-title">🧭 intake_coordinator</span>
+          <span class="mesh-node-sub">front_man &middot; :8001</span>
+        </button>
+        <button type="button" class="mesh-node-btn ${selectedName === 'privacy_gatekeeper' ? 'selected' : ''}" data-node="privacy_gatekeeper">
+          <span class="mesh-node-title">🛡️ privacy_gatekeeper</span>
+          <span class="mesh-node-sub">filter + SHA-256</span>
+        </button>
+      </div>
+
+      <svg class="mesh-svg-edges" viewBox="0 0 600 86" preserveAspectRatio="none" aria-hidden="true">
+        <path class="mesh-path locked" d="M 100 4 C 120 24, 270 24, 290 4" />
+        <path class="mesh-path ${flowingClass}" d="M 310 4 C 330 24, 470 24, 490 4" />
+        <line x1="12" y1="36" x2="588" y2="36" class="mesh-boundary-line" />
+        <text x="245" y="32" text-anchor="middle" class="mesh-boundary-label">Origin A Strict Privacy Boundary · PII Stripped Before Here</text>
+        <path class="mesh-path ${flowingClass}" d="M 500 4 L 500 82" />
+        <path class="mesh-path ${flowingClass}" d="M 500 36 C 480 62, 120 50, 100 82" />
+        <path class="mesh-path ${flowingClass}" d="M 500 36 C 460 60, 320 52, 300 82" />
+      </svg>
+
+      <div class="mesh-nodes-grid">
+        <button type="button" class="mesh-node-btn peer-node ${selectedName === 'clinic_peer' ? 'selected' : ''}" data-node="clinic_peer">
+          <span class="mesh-node-title"><span class="dot ${peerClinic?.online ? 'dot-on' : 'dot-off'}"></span> clinic_peer</span>
+          <span class="mesh-node-sub">${escapeHTML(peerClinic?.origin || ':8002')}</span>
+        </button>
+        <button type="button" class="mesh-node-btn peer-node ${selectedName === 'shelter_peer' ? 'selected' : ''}" data-node="shelter_peer">
+          <span class="mesh-node-title"><span class="dot ${peerShelter?.online ? 'dot-on' : 'dot-off'}"></span> shelter_peer</span>
+          <span class="mesh-node-sub">${escapeHTML(peerShelter?.origin || ':8003')}</span>
+        </button>
+        <button type="button" class="mesh-node-btn ${selectedName === 'match_synthesizer' ? 'selected' : ''}" data-node="match_synthesizer">
+          <span class="mesh-node-title">✨ match_synthesizer</span>
+          <span class="mesh-node-sub">Zero-Key / Otari</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="node-inspector">
+      ${inspectorHtml}
+      <div class="table-scroll">
+        <table class="tool-table">
+          <thead>
+            <tr><th>Agent Node</th><th>Registered website_* Action</th><th>Runtime Status</th></tr>
+          </thead>
+          <tbody>
+            ${toolRows.map((r) => `
+              <tr>
+                <td><code>${escapeHTML(r.agent)}</code></td>
+                <td><code>${escapeHTML(r.action)}</code></td>
+                <td><span class="pill ${r.registered ? 'pill-ok' : 'pill-warn'}">${r.registered ? 'Registered ✓' : 'Missing'}</span></td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  container.querySelectorAll('.mesh-node-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.selectedAgentNode = btn.getAttribute('data-node');
+      renderAgentMeshTab();
+    });
+  });
+}
+
+function renderSynthesis(synth) {
+  const box = document.getElementById('synthesis-banner');
+  if (!box) return;
+  if (!synth) {
+    box.classList.add('hidden');
+    return;
+  }
+  const lang = state.lang;
+  const zeroKeyLabel = lang === 'es' ? 'Guía Sin Clave' : 'Zero-Key Guidance';
+  const modeTag = synth.mode === 'byok'
+    ? `<span class="pill pill-byok">Otari BYOK (${escapeHTML(synth.model)})</span>`
+    : `<span class="pill pill-mode">${escapeHTML(zeroKeyLabel)}</span>`;
+  const warnHtml = synth.warning ? `<p class="synth-warn">${escapeHTML(synth.warning)}</p>` : '';
+  const itemsHtml = (synth.highlights || []).map((line) => `<li>${escapeHTML(line)}</li>`).join('');
+  const quickQs = lang === 'es'
+    ? ['¿Sin cita?', '¿Abierto 24/7?', '¿Transporte?', '¿Qué llevar?']
+    : ['Walk-ins?', 'Open 24/7?', 'Transit?', 'Checklist'];
+
+  box.innerHTML = `
+    <div class="synth-head">
+      <strong>${escapeHTML(synth.headline)}</strong>
+      ${modeTag}
+    </div>
+    ${warnHtml}
+    <ul class="synth-list">${itemsHtml}</ul>
+    <div class="followup-box">
+      <form class="followup-form" id="followup-form">
+        <input id="followup-input" type="text" placeholder="${escapeHTML(t(lang, 'followupPlaceholder'))}" />
+        <button type="submit" class="btn btn-primary btn-sm" id="followup-submit-btn">${escapeHTML(t(lang, 'followupBtn'))}</button>
+      </form>
+      <div class="followup-chips">
+        ${quickQs.map((q) => `<button type="button" class="city-chip quick-followup-chip" data-q="${escapeHTML(q)}">${escapeHTML(q)}</button>`).join('')}
+      </div>
+      ${state.lastFollowup ? `<div class="followup-answer"><strong>match_synthesizer:</strong> ${escapeHTML(state.lastFollowup.answer)}</div>` : ''}
+    </div>
+  `;
+  box.classList.remove('hidden');
+
+  const askFollowup = async (q) => {
+    const cleanQ = String(q || '').trim();
+    if (!cleanQ) return;
+    const submitBtn = box.querySelector('#followup-submit-btn');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const reply = await executeActionStep('website_answer_followup', { question: cleanQ, lang: state.lang });
+      state.lastFollowup = { ...reply, question: cleanQ };
+      addTrace('Follow-up Q&A', `match_synthesizer answered in ${reply.mode} mode`, 'ok');
+      renderSynthesis(state.lastSynthesis);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      const btnAfter = box.querySelector('#followup-submit-btn');
+      if (btnAfter) btnAfter.disabled = false;
+    }
+  };
+
+  box.querySelector('#followup-form')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const input = box.querySelector('#followup-input');
+    await askFollowup(input?.value || '');
+  });
+
+  box.querySelectorAll('.quick-followup-chip').forEach((chip) => {
+    chip.addEventListener('click', () => askFollowup(chip.getAttribute('data-q')));
+  });
+}
+
+function applyMatchFilter() {
+  const all = [...state.lastClinics, ...state.lastShelters];
+  let filtered = all;
+  if (state.activeFilter === 'clinic') filtered = state.lastClinics;
+  else if (state.activeFilter === 'shelter') filtered = state.lastShelters;
+  else if (state.activeFilter === 'walk_in') filtered = all.filter((m) => Boolean(m.walk_in));
+  else if (state.activeFilter === 'ada') filtered = all.filter((m) => Boolean(m.ada_accessible));
+
+  renderMatches(filtered, { containerId: 'match-list', lang: state.lang });
+  document.querySelectorAll('.filter-chip').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-filter') === state.activeFilter);
+  });
+}
+
