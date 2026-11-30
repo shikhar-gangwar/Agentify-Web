@@ -1,0 +1,25 @@
+{
+  "name": "shelter_availability",
+  "sly_data_schema": {
+    "sanitized_query": {
+      "type": "object",
+      "description": "Allowlisted non-PII shelter search parameters received from consented peer callers"
+    }
+  },
+  "agents": [
+    {
+      "name": "shelter_lookup_agent",
+      "type": "frontend",
+      "function": "Matches non-PII availability queries against local shelters.json bed capacity and eligibility rules",
+      "instructions": "Accept only allowlisted query fields (city, age, family_household, include_full) from allowlisted caller origins and return open shelter listings.",
+      "middleware": [
+        "origin_allowlist_guard",
+        "zero_pii_retention"
+      ],
+      "actions": [
+        "lookup_shelters",
+        "ping"
+      ]
+    }
+  ]
+}

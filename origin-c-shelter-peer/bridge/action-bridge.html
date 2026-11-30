@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>AidMesh Action Bridge – Shelter Peer</title></head>
+<body>
+<script>
+// action-bridge.html – Cross-origin iframe bridge for Shelter Availability Peer
+// Protocol: nsdeploy-actions-v1
+// SPDX-License-Identifier: Apache-2.0
+
+const ALLOWED_ORIGINS = new Set([
+  'http://localhost:8001',
+  'http://localhost:8002',
+  'http://localhost:8003',
+  'http://127.0.0.1:8001',
+  'http://127.0.0.1:8002',
+  'http://127.0.0.1:8003'
+]);
+
+function _assertAllowedOrigin(origin) {
+  if (!ALLOWED_ORIGINS.has(origin)) {
+    throw new Error(`Origin not allowed: ${origin}`);
+  }
+}
+
+const dataReady = fetch('../data/shelters.json')
+  .then((r) => {
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  })
+  .catch((e) => {
+    console.warn('Shelter bridge: failed loading shelters.json', e);
+    return [];
+  });
+
+const actions = {
+  lookup_shelters: async (params = {}) => {
+    const t0 = performance.now();
+    const shelters = await dataReady;
+    const cityQuery = typeof params.city === 'string' ? params.city.trim().toLowerCase() : '';
+    const ageNum = params.age !== undefined && params.age !== '' && !Number.isNaN(Number(params.age))
+      ? Number(params.age)
+      : null;
+    const familyHousehold = params.family_household === true || params.family_household === 'true' || params.family_household === 'yes';
+    const languagePref = typeof params.language === 'string' ? params.language.trim().toLowerCase() : '';
+    const adaRequired = params.ada_required === true || params.ada_required === 'true';
+
+    let candidates = shelters;
+    if (cityQuery) {
+      candidates = shelters.filter((s) => String(s.city || '').toLowerCase().includes(cityQuery));
+    }
+
+    if (!params.include_full) {
+      candidates = candidates.filter((s) => Number(s.beds_available) > 0);
+    }
+
+    const evaluated = candidates.map((shelter) => {
+      const minAge = shelter.eligibility?.min_age ?? 0;
+      const ageOk = ageNum === null ? true : ageNum >= minAge;
+      const familyMatch = !familyHousehold || Boolean(shelter.eligibility?.families);
+      const adaOk = !adaRequired || shelter.ada_accessible !== false;
+      const languageMatch = !languagePref || (shelter.languages || []).some((l) => l.toLowerCase().includes(languagePref));
+      const eligible = ageOk && familyMatch && adaOk;
+
+      let eligibility_note = `${shelter.beds_available} beds open`;
+      if (!ageOk) {
+        eligibility_note = `Requires age ${minAge}+`;
+      } else if (familyHousehold && !shelter.eligibility?.families) {
+        eligibility_note = 'Individual adults only';
+      } else if (!adaOk) {
+        eligibility_note = 'Limited ADA access';
+      } else if (shelter.eligibility?.families) {
+        eligibility_note = 'Family units available';
+      }
+
+      const score = (eligible ? 100 : 0) + (languageMatch ? 20 : 0) + (Number(shelter.beds_available) || 0);
+
+      return {
+        ...shelter,
+        kind: 'shelter',
+        peer_origin: window.location.origin,
+        eligible,
+        language_match: languageMatch,
+        eligibility_note,
+        _score: score,
+      };
+    });
+
+    evaluated.sort((a, b) => b._score - a._score);
+
+    return {
+      origin: window.location.origin,
+      peer: 'shelter_availability',
+      action: 'lookup_shelters',
+      received_fields: Object.keys(params || {}),
+      total_evaluated: shelters.length,
+      duration_ms: Math.round((performance.now() - t0) * 10) / 10,
+      matches: evaluated.map(({ _score, ...rest }) => rest),
+    };
+  },
+  ping: () => ({
+    status: 'ok',
+    origin: window.location.origin,
+    identity: 'shelter_availability',
+  }),
+};
+
+window.addEventListener('message', async (event) => {
+  try {
+    _assertAllowedOrigin(event.origin);
+  } catch (err) {
+    console.warn('Shelter bridge: rejected message from', event.origin);
+    return;
+  }
+
+  if (!event.data || event.data.type !== 'nsdeploy-actions-v1') return;
+
+  const requestId = event.data.requestId || null;
+  const action = event.data.action || event.data.payload?.action;
+  const params = event.data.action
+    ? (event.data.payload ?? event.data.params ?? {})
+    : (event.data.payload?.params ?? event.data.params ?? {});
+
+  const handler = actions[action];
+  let result;
+  if (handler) {
+    try {
+      result = await handler(params);
+    } catch (err) {
+      result = { error: err.message };
+    }
+  } else {
+    result = { error: `Unknown action: ${action}` };
+  }
+
+  event.source.postMessage(
+    { type: 'nsdeploy-response', requestId, action, result, payload: result },
+    event.origin
+  );
+});
+</script>
+</body>
+</html>
