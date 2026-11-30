@@ -92,16 +92,31 @@ export function renderConsentModal({
       (k) => !requiredFields.includes(k) && sanitizedPayload[k] !== false
     );
 
+    function getActiveHopFields(payloadObj, allowedList = []) {
+      return allowedList.filter((f) => payloadObj[f] !== undefined && payloadObj[f] !== false && payloadObj[f] !== '');
+    }
+
     const targetsHtml = targets
       .map(
-        (peer) => `
+        (peer, idx) => {
+          const hopHtml = peer.multiHop
+            ? `<div class="consent-hop-note" data-hop-index="${idx}">
+                ↳ ${lang === 'es' ? 'Salto multi-origen' : 'Multi-hop'} (<code>max_hop_depth: ${escapeHTML(String(peer.multiHop.maxHopDepth ?? 1))}</code>):
+                ${escapeHTML(peer.origin)} &rarr; ${escapeHTML(peer.multiHop.toOrigin)}
+                (<code>${escapeHTML(peer.multiHop.action)}</code> &middot; non-PII:
+                <span class="consent-hop-fields">${escapeHTML(getActiveHopFields(workingPayload, peer.multiHop.allowedFields).join(', ') || 'city')}</span>)
+              </div>`
+            : '';
+          return `
           <div class="consent-peer-row">
             <div>
               <strong>${escapeHTML(peer.label)}</strong>
               <div class="consent-peer-url">${escapeHTML(peer.origin)} &rarr; <code>${escapeHTML(peer.action)}</code></div>
+              ${hopHtml}
             </div>
             <span class="pill pill-info">${escapeHTML(peer.capability || 'Bridge')}</span>
-          </div>`
+          </div>`;
+        }
       )
       .join('');
 
@@ -246,6 +261,13 @@ export function renderConsentModal({
         const digestEl = backdrop.querySelector('#consent-digest-preview');
         if (readableEl) readableEl.innerHTML = formatReadableTags(workingPayload, lang);
         if (previewEl) previewEl.textContent = JSON.stringify(workingPayload, null, 2);
+        targets.forEach((peer, idx) => {
+          if (!peer.multiHop) return;
+          const hopEl = backdrop.querySelector(`.consent-hop-note[data-hop-index="${idx}"] .consent-hop-fields`);
+          if (hopEl) {
+            hopEl.textContent = getActiveHopFields(workingPayload, peer.multiHop.allowedFields).join(', ') || 'city';
+          }
+        });
         if (typeof onRecomputeDigest === 'function') {
           workingDigest = await onRecomputeDigest(workingPayload);
           if (digestEl) digestEl.textContent = workingDigest;
@@ -354,6 +376,7 @@ export function renderMatches(matches = [], { containerId = 'match-list', lang =
             </div>
             ${m.transit ? `<p class="match-transit">🚆 ${escapeHTML(m.transit)}</p>` : ''}
             ${m.contact ? `<p class="match-contact">📞 <a href="${escapeHTML(phoneHref)}">${escapeHTML(m.contact)}</a></p>` : ''}
+            ${m.colocated_shelter ? `<p class="match-hop-note">🛏️ ${lang === 'es' ? 'Refugio cercano (salto B→C)' : 'Co-located Shelter Hop'} (${escapeHTML(m.colocated_shelter.to_origin)}): <strong>${escapeHTML(m.colocated_shelter.name)}</strong> &middot; ${escapeHTML(String(m.colocated_shelter.beds_available))}/${escapeHTML(String(m.colocated_shelter.beds_total))} ${escapeHTML(t(lang, 'bedsOpenText'))}</p>` : ''}
           </div>
         </article>`;
     })
