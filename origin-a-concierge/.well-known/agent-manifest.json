@@ -1,0 +1,92 @@
+{
+  "spec_version": "0.2",
+  "name": "aidmesh_concierge",
+  "front_man": "intake_coordinator",
+  "network_definition_path": "aidmesh_concierge.network.json",
+  "brand": {
+    "name": "AidMesh Concierge",
+    "url": "http://localhost:8001",
+    "description": "Private, browser-native civic aid routing across independent origins"
+  },
+  "networks": [
+    {
+      "name": "aidmesh_concierge",
+      "front_man": "intake_coordinator",
+      "description": "Natural-language intake coordination, PII filtering, consented bridge routing, and match synthesis",
+      "network_definition_path": "/aidmesh_concierge.network.json",
+      "tags": [
+        "civic-aid",
+        "privacy",
+        "multi-origin",
+        "zero-key",
+        "otari"
+      ]
+    }
+  ],
+  "llm_router": {
+    "endpoint": "https://api.otari.ai/api/v1",
+    "mode": "byok_optional",
+    "default_model": "openai:gpt-4o-mini",
+    "supported_providers": [
+      "otari",
+      "openai",
+      "anthropic",
+      "openrouter"
+    ]
+  },
+  "peer_policy": "restricted",
+  "allowed_peers": [
+    "http://localhost:8002",
+    "http://localhost:8003"
+  ],
+  "sly_data_policy": {
+    "isolation_level": "strict",
+    "allow_external_leak": false
+  },
+  "actions": {
+    "bridge": "bridge/action-bridge.html",
+    "modules": [
+      {
+        "name": "website_parse_intent",
+        "description": "Parse natural-language user goal (EN/ES), quarantine detected PII locally in sly_data, and populate clean query slots"
+      },
+      {
+        "name": "website_read_intake",
+        "description": "Read user intake profile into isolated sessionStorage sly_data store"
+      },
+      {
+        "name": "website_filter_fields",
+        "description": "Strip disallowed PII fields, assert zero secrets, and generate canonical SHA-256 audit digest"
+      },
+      {
+        "name": "website_render_matches",
+        "description": "Render ranked cross-origin clinic and shelter matches into DOM"
+      },
+      {
+        "name": "website_answer_followup",
+        "description": "Answer follow-up concierge questions over sanitized matches in Zero-Key or Otari BYOK mode"
+      }
+    ]
+  },
+  "capabilities": {
+    "input_content_types": [
+      "application/json",
+      "text/plain"
+    ],
+    "output_content_types": [
+      "application/json"
+    ],
+    "languages": [
+      "en",
+      "es"
+    ],
+    "cities": [
+      "Portland",
+      "Salem",
+      "Seattle",
+      "New York",
+      "Austin",
+      "Chicago"
+    ]
+  }
+}
