@@ -161,14 +161,19 @@ export async function discoverPeers(manifest = runtimeState.manifest, links = ru
       }
 
       try {
-        const [nsRes, mfRes] = await Promise.all([
+        const [nsRes, mfRes, lkRes] = await Promise.all([
           fetch(`${peerOrigin}/.well-known/nsdeploy.json`),
           fetch(`${peerOrigin}/agent-manifest.json`),
+          fetch(`${peerOrigin}/links.json`).catch(() => null),
         ]);
         if (!nsRes.ok || !mfRes.ok) {
           throw new Error(`Discovery HTTP ${nsRes.status}/${mfRes.status}`);
         }
-        const [nsdeploy, peerManifest] = await Promise.all([nsRes.json(), mfRes.json()]);
+        const [nsdeploy, peerManifest, peerLinks] = await Promise.all([
+          nsRes.json(),
+          mfRes.json(),
+          lkRes && lkRes.ok ? lkRes.json().catch(() => ({})) : Promise.resolve({}),
+        ]);
         const bridgeRel = peerManifest?.actions?.bridge || 'bridge/action-bridge.html';
         const bridgeUrl = new URL(bridgeRel, `${peerOrigin}/`).href;
         return {
@@ -179,6 +184,7 @@ export async function discoverPeers(manifest = runtimeState.manifest, links = ru
           allowed: true,
           nsdeploy,
           manifest: peerManifest,
+          links: peerLinks,
           bridgeUrl,
         };
       } catch (err) {
