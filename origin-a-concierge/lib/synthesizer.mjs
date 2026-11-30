@@ -82,7 +82,7 @@ export async function synthesizeMatches({
   lang = 'en',
   apiKey = '',
   endpoint = 'https://api.otari.ai/api/v1',
-  model = 'gpt-4o-mini',
+  model = 'openai:gpt-4o-mini',
 }) {
   const baseline = deterministicSynthesize({ query, clinics, shelters, lang });
   const trimmedKey = typeof apiKey === 'string' ? apiKey.trim() : '';
@@ -139,7 +139,7 @@ export async function synthesizeMatches({
         Authorization: `Bearer ${trimmedKey}`,
       },
       body: JSON.stringify({
-        model: model || 'gpt-4o-mini',
+        model: model || 'openai:gpt-4o-mini',
         temperature: 0.2,
         max_tokens: 260,
         messages: [
@@ -173,7 +173,7 @@ export async function synthesizeMatches({
     return {
       mode: 'byok',
       endpoint: base,
-      model: model || 'gpt-4o-mini',
+      model: model || 'openai:gpt-4o-mini',
       headline: `${baseline.headline} · AI Concierge Brief`,
       highlights: lines.length > 0 ? lines : [content],
     };
