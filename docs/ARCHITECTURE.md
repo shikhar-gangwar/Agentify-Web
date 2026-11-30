@@ -18,18 +18,19 @@ All three origins consist solely of static HTML, CSS, ES Modules, and JSON with 
 
 Every origin publishes the complete Open Agentic Web artifact set:
 
-- `agent-manifest.json` — declares `spec_version`, `name`, `front_man`, `network_definition_path`, `networks[]`, `llm_router`, `peer_policy`, `allowed_peers[]`, `sly_data_policy`, `actions.bridge`, and `capabilities`.
+- `agent-manifest.json` and synced `.well-known/agent-manifest.json` — declare `spec_version`, `name`, `front_man`, `network_definition_path`, `networks[]`, `llm_router`, `peer_policy`, `allowed_peers[]`, `sly_data_policy`, `actions.bridge`, and `capabilities`.
 - `<network_name>.network.json` — data-only Neuro-SAN agent definition containing `sly_data_schema` and `agents[]` (`name`, `type`, `function`, `instructions`, `middleware[]`, `actions[]`).
 - `links.json` — flat key-to-URL map binding `clinic_peer` and `shelter_peer` on Origin A, and `{}` on leaf peers.
 - `.well-known/nsdeploy.json` — discovery descriptor (`schema_version`, `protocol`, `site_url`, `identity`, `networks[]`, `exports[]`, `imports[]`).
 - `.nojekyll` — empty marker preventing GitHub Pages from ignoring `.well-known/`.
 - `_headers` — static deployment CORS (`Access-Control-Allow-Origin: *`) and UTF-8 MIME configuration.
-- `bridge/action-bridge.html` — cross-origin iframe message handler validating `event.origin` and speaking `nsdeploy-actions-v1` / `nsdeploy-response`.
-- `<link rel="agent-manifest" type="application/json" href="/agent-manifest.json">` in HTML `<head>`.
+- `bridge/action-bridge.html` — cross-origin iframe message handler validating `event.origin` and speaking `nsdeploy-actions-v1` / `nsdeploy-response` (Origin A's bridge explicitly blocks `read_sly_data` to enforce `allow_external_leak: false`).
+- `<link rel="agent-manifest" type="application/json" href="/agent-manifest.json">` and `favicon.svg` in HTML `<head>`.
 
 Origin A additionally provides:
 - `runtime/` — `engine.js`, `runner.js`, `ui.js`, `cruse.js`, `action-transport.js`, `LICENSE`
 - `lib/private-filter.mjs` — parity-verified copy of `packages/private-filter/index.mjs`
+- `lib/agent-planner.mjs` — PII-quarantining EN/ES natural-language goal parser (`website_parse_intent`) & follow-up concierge Q&A (`website_answer_followup`)
 - `lib/synthesizer.mjs` — Zero-Key deterministic and optional Otari BYOK synthesizer
 - `lib/i18n.mjs` — client-side English / Spanish UI dictionary
 
@@ -39,9 +40,11 @@ Origin A additionally provides:
 
 | Action | Registered Handler Signature | Behavior |
 |--------|------------------------------|----------|
+| `website_parse_intent` | `({ prompt, lang }) => Promise<{ slots, quarantined, redactedPrompt, mode }>` | Extracts clean query slots from natural EN/ES goals while quarantining inline emails, phones, SSNs, or names into Origin A `sly_data` before any routing or LLM call. |
 | `website_read_intake` | `() => { stored, fieldCount, privateFieldCount }` | Reads DOM intake inputs into isolated `sly_data` (`sessionStorage` keys `aidmesh_sly:private_profile` and `aidmesh_intake`). |
 | `website_filter_fields` | `({ allowedFields }) => Promise<{ sanitized, redactedKeys, sha256 }>` | Invokes `filterWithAudit()` from `lib/private-filter.mjs`, stripping private fields, calling `assertNoSecrets()`, and hashing canonical JSON with SHA-256. |
 | `website_render_matches` | `({ matches, lang }) => { rendered }` | Escapes all peer strings via `escapeHTML()` and renders structured Clinic and Shelter cards inside `#match-list`. |
+| `website_answer_followup` | `({ question, lang }) => Promise<{ answer, mode }>` | Answers follow-up user questions over sanitized peer matches using deterministic local analysis or optional Mozilla Otari BYOK (`zero-PII`). |
 
 ---
 
