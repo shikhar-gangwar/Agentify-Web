@@ -160,8 +160,11 @@ sequenceDiagram
 ├── .agents/
 │   ├── rules/open-agentic-web.md         # Core privacy & browser-only engineering rules
 │   └── workflows/                        # Phased project automation workflows
+├── .github/workflows/
+│   └── conformance.yml                   # CI: Node 20 conformance + Python 3.11 HTTP/CORS tests
 ├── docs/
 │   ├── WINNING_ROADMAP.md                # Segmented challenge blueprint, rules & prizes
+│   ├── PROGRESS.md                       # Overall progress log, verified milestones & next steps
 │   ├── ARCHITECTURE.md                   # Schemas, topology & action contracts
 │   ├── DEMO_SCRIPT.md                    # <= 1:45 human-narrated Devpost demo script
 │   ├── DEVPOST_SUBMISSION.md             # Hackathon submission write-up
