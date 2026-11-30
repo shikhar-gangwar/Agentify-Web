@@ -227,6 +227,23 @@ export function getRegisteredActions() {
   }));
 }
 
+export function resolvePeerAction(peer, preferredActions = []) {
+  const bridgeActs = Array.isArray(peer?.bridgeCapabilities?.actions)
+    ? peer.bridgeCapabilities.actions
+    : [];
+  const manifestActs = Array.isArray(peer?.manifest?.actions?.modules)
+    ? peer.manifest.actions.modules.map((m) => m?.name).filter(Boolean)
+    : [];
+  const candidates = [...new Set([...bridgeActs, ...manifestActs])].filter(
+    (name) => !['ping', 'get_capabilities', 'discover_network', 'read_sly_data'].includes(name)
+  );
+
+  for (const preferred of preferredActions) {
+    if (candidates.includes(preferred)) return preferred;
+  }
+  return candidates[0] || preferredActions[0] || null;
+}
+
 export function getRuntimeState() {
   return {
     origin: runtimeState.origin,
