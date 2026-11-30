@@ -14,28 +14,29 @@
     {
       "name": "intake_coordinator",
       "type": "frontend",
-      "function": "Coordinates civic aid intake, enforces sly_data isolation, and dispatches consented cross-origin queries via peer bridges",
-      "instructions": "Read intake into sly_data via website_read_intake, delegate PII stripping to privacy_gatekeeper, obtain explicit user consent, query clinic_peer and shelter_peer bridges, and pass matches to match_synthesizer.",
-      "middleware": ["sly_data_isolation", "consent_gate"],
+      "function": "Parses natural-language aid goals or form input, quarantines PII into local sly_data, and orchestrates consented peer routing",
+      "instructions": "Parse natural-language prompts via website_parse_intent and store raw personal fields into local sly_data via website_read_intake. Delegate PII stripping to privacy_gatekeeper, obtain explicit user consent, dispatch parallel queries to clinic_peer and shelter_peer bridges, and hand sanitized results to match_synthesizer.",
+      "middleware": ["sly_data_isolation", "consent_gate", "natural_intent_parser"],
       "tools": ["privacy_gatekeeper", "match_synthesizer", "clinic_peer", "shelter_peer"],
-      "actions": ["website_read_intake", "website_filter_fields", "website_render_matches"]
+      "actions": ["website_parse_intent", "website_read_intake", "website_filter_fields", "website_render_matches"]
     },
     {
       "name": "privacy_gatekeeper",
       "type": "middleware",
-      "function": "Allowlist-filters intake profile, blocks accidental secrets or PII, and computes a SHA-256 audit digest",
-      "instructions": "Run filterWithAudit against allowlisted outbound fields only; abort immediately if assertNoSecrets detects sensitive patterns.",
-      "middleware": ["allowlist_filter", "secret_scanner"],
+      "function": "Allowlist-filters intake profile, blocks accidental secrets or PII recursively, and computes a canonical SHA-256 audit digest",
+      "instructions": "Run filterWithAudit against allowlisted outbound fields only; fail closed with PrivacyViolationError if assertNoSecrets detects secrets, emails, phones, or SSNs anywhere in outbound payloads.",
+      "middleware": ["allowlist_filter", "secret_scanner", "sha256_canonicalizer"],
       "module": "lib/private-filter.mjs",
       "actions": ["website_filter_fields"]
     },
     {
       "name": "match_synthesizer",
       "type": "synthesizer",
-      "function": "Ranks clinic and shelter peer matches and produces guidance in either Zero-Key deterministic mode or optional Otari BYOK mode",
-      "instructions": "Never read raw sly_data PII. Use only sanitized query parameters and public peer match objects to generate ranked recommendations.",
+      "function": "Ranks clinic and shelter peer matches and answers follow-up questions in either Zero-Key deterministic mode or optional Otari BYOK mode",
+      "instructions": "Never read raw sly_data PII. Use only sanitized query parameters and public peer match objects to generate ranked recommendations, care plans, and follow-up answers.",
       "middleware": ["zero_key_fallback", "no_pii_llm_context"],
-      "actions": ["website_render_matches"]
+      "module": "lib/synthesizer.mjs",
+      "actions": ["website_render_matches", "website_answer_followup"]
     }
   ]
 }
