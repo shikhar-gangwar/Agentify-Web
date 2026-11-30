@@ -1,0 +1,55 @@
+{
+  "spec_version": "0.2",
+  "name": "aidmesh_concierge",
+  "front_man": "intake_coordinator",
+  "network_definition_path": "aidmesh_concierge.network.json",
+  "brand": {
+    "name": "AidMesh Concierge",
+    "url": "http://localhost:8001",
+    "description": "Private, browser-native civic aid routing across independent origins"
+  },
+  "networks": [
+    {
+      "name": "aidmesh_concierge",
+      "front_man": "intake_coordinator",
+      "description": "Civic aid intake, PII filtering, consented bridge routing, and match synthesis",
+      "network_definition_path": "/aidmesh_concierge.network.json",
+      "tags": ["civic-aid", "privacy", "multi-origin"]
+    }
+  ],
+  "llm_router": {
+    "endpoint": "https://api.otari.ai/api/v1",
+    "mode": "byok_optional",
+    "supported_providers": ["otari", "openai", "openrouter"]
+  },
+  "peer_policy": "restricted",
+  "allowed_peers": [
+    "http://localhost:8002",
+    "http://localhost:8003"
+  ],
+  "sly_data_policy": {
+    "isolation_level": "strict",
+    "allow_external_leak": false
+  },
+  "actions": {
+    "bridge": "bridge/action-bridge.html",
+    "modules": [
+      {
+        "name": "website_read_intake",
+        "description": "Read user intake profile from sessionStorage sly_data store"
+      },
+      {
+        "name": "website_filter_fields",
+        "description": "Strip disallowed PII fields and generate canonical SHA-256 audit digest"
+      },
+      {
+        "name": "website_render_matches",
+        "description": "Render ranked cross-origin clinic and shelter matches into DOM"
+      }
+    ]
+  },
+  "capabilities": {
+    "input_content_types": ["application/json", "text/plain"],
+    "output_content_types": ["application/json"]
+  }
+}

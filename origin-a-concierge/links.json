@@ -1,0 +1,4 @@
+{
+  "clinic_peer": "http://localhost:8002/clinic_eligibility",
+  "shelter_peer": "http://localhost:8003/shelter_availability"
+}

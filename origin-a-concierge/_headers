@@ -1,0 +1,16 @@
+/*
+  Access-Control-Allow-Origin: *
+  Access-Control-Allow-Methods: GET, HEAD, OPTIONS
+  Access-Control-Allow-Headers: Content-Type
+
+/agent-manifest.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=60
+
+/.well-known/nsdeploy.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=60
+
+/lib/*
+  Content-Type: application/javascript; charset=utf-8
+  Cache-Control: public, max-age=300

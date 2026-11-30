@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "protocol": "nsdeploy-link/v1",
+  "site_url": "http://localhost:8001/",
+  "identity": "aidmesh_concierge",
+  "manifest": "agent-manifest.json",
+  "bridge": "bridge/action-bridge.html",
+  "networks": ["aidmesh_concierge.network.json"],
+  "exports": ["agent-manifest.json", "links.json"],
+  "imports": [
+    "http://localhost:8002",
+    "http://localhost:8003"
+  ]
+}
