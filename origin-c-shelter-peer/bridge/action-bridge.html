@@ -16,6 +16,8 @@ const ALLOWED_ORIGINS = new Set([
   'http://127.0.0.1:8003'
 ]);
 
+const MAX_HOP_DEPTH = 1;
+
 function _assertAllowedOrigin(origin) {
   if (!ALLOWED_ORIGINS.has(origin)) {
     throw new Error(`Origin not allowed: ${origin}`);
@@ -44,6 +46,10 @@ function normalizeCityQuery(raw) {
 
 const actions = {
   lookup_shelters: async (params = {}) => {
+    const hopDepth = Number(params.hop_depth || 0);
+    if (hopDepth > MAX_HOP_DEPTH) {
+      throw new Error(`Max hop depth (${MAX_HOP_DEPTH}) exceeded: ${hopDepth}`);
+    }
     const t0 = performance.now();
     const shelters = await dataReady;
     const cityQuery = normalizeCityQuery(params.city);
@@ -101,7 +107,8 @@ const actions = {
       origin: window.location.origin,
       peer: 'shelter_availability',
       action: 'lookup_shelters',
-      received_fields: Object.keys(params || {}),
+      hop_depth: hopDepth,
+      received_fields: Object.keys(params || {}).filter((k) => k !== 'hop_depth'),
       total_evaluated: shelters.length,
       duration_ms: Math.round((performance.now() - t0) * 10) / 10,
       matches: evaluated.map(({ _score, ...rest }) => rest),
