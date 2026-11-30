@@ -90,3 +90,109 @@ Open **[http://localhost:8001/](http://localhost:8001/)** (Concierge UI), **[htt
 
 ---
 
+## Architecture & Privacy Boundary
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant User as Browser User
+  participant OriginA as Origin A :8001 (Concierge)
+  participant Sly as sessionStorage (sly_data Vault)
+  participant Gate as private-filter.mjs
+  participant Consent as Consent Card Modal
+  participant BridgeB as Origin B :8002 Bridge
+  participant BridgeC as Origin C :8003 Bridge
+  participant Otari as Otari / BYOK LLM (Optional)
+
+  User->>OriginA: Natural prompt or form intake + optional vault notes
+  OriginA->>Sly: website_parse_intent() & website_read_intake() quarantine PII locally
+  OriginA->>Gate: website_filter_fields() keeps allowlisted fields only
+  Gate-->>OriginA: assertNoSecrets() + canonical SHA-256 audit hash
+  OriginA->>OriginA: _assertAllowedPeer() checks agent-manifest allowed_peers
+  OriginA->>Consent: Preview outbound badges, uncheck optional filters & inspect JSON
+  User-->>Consent: Approve (or Cancel with 0 bytes transferred)
+  Consent->>BridgeB: Hidden iframe postMessage("nsdeploy-actions-v1", lookup_clinics)
+  Consent->>BridgeC: Hidden iframe postMessage("nsdeploy-actions-v1", lookup_shelters)
+  BridgeB-->>OriginA: nsdeploy-response (ranked free clinics)
+  BridgeC-->>OriginA: nsdeploy-response (ranked open shelter beds)
+  alt Zero-Key Mode (Default)
+    OriginA->>OriginA: deterministicSynthesize() & answerFollowupQuestion()
+  else Optional BYOK Enabled
+    OriginA->>Otari: POST /chat/completions with sanitized matches ONLY (0 PII)
+  end
+  OriginA->>User: website_render_matches() + Printable Care Plan + Audit Trace
+```
+
+---
+
+## Privacy & Security Model
+
+<details>
+<summary><strong>Expand the 4 security invariants enforced across every browser action</strong></summary>
+
+1. **Strict `sly_data` Isolation:** `sly_data_policy.isolation_level` is `"strict"` and `allow_external_leak` is `false` on all three manifests. Personal fields (`name`, `phone`, `email`, `ssn_or_id`, `private_notes`) and optional BYOK keys (`otari_key`) live solely inside tab-scoped `sessionStorage`.
+2. **Allowlist + Recursive Secret Scanning (`@aidmesh/private-filter`):** Outbound payloads are allowlisted to safe civic filters (`city`, `age`, `needs`, `language`, `uninsured`, `family_household`, `ada_required`) and scanned recursively via `assertNoSecrets()` to fail closed on API keys (`sk-`, `otari_`, `Bearer`, `AIza`), emails, phone numbers, or SSNs.
+3. **Origin Allowlists on Both Sides (`nsdeploy-actions-v1`):** Origin A validates targets via `_assertAllowedPeer()` before mounting any bridge `<iframe>`; each peer bridge validates `event.origin` against `ALLOWED_ORIGINS` before handling any message.
+4. **Reusable Open-Source Filter Package:** [packages/private-filter/](packages/private-filter/) is zero-dependency ESM (Web Crypto + `node:crypto`) so other Open Agentic Web apps can reuse `filterPayload`, `assertNoSecrets`, `sha256Digest`, and `filterWithAudit` directly.
+
+</details>
+
+---
+
+## Optional AI Reasoning (Zero-Key & Mozilla Otari BYOK)
+
+- **Zero-Key Mode (Default):** Works immediately out of the box with deterministic natural-language intent parsing (`agent-planner.mjs`), multi-city matching, synthesis (`synthesizer.mjs`), and bilingual follow-up Q&A.
+- **Otari / BYOK Mode (Optional):** Open **AI & Otari** in the top bar to connect `https://api.otari.ai/api/v1` (supports presets like `openai:gpt-4o-mini`, `anthropic:claude-3-5-sonnet`, `meta-llama/Llama-3.1-8B-Instruct`) with a live **Test Otari Endpoint** (`GET /models`) check. Keys never leave `sessionStorage`, and prompts receive only sanitized, PII-stripped fields.
+
+---
+
+## Repository Structure
+
+<details>
+<summary><strong>Click to expand the complete repository file map</strong></summary>
+
+```text
+├── .agents/
+│   ├── rules/open-agentic-web.md         # Core privacy & browser-only engineering rules
+│   └── workflows/                        # Phased project automation workflows
+├── docs/
+│   ├── WINNING_ROADMAP.md                # Segmented challenge blueprint, rules & prizes
+│   ├── ARCHITECTURE.md                   # Schemas, topology & action contracts
+│   ├── DEMO_SCRIPT.md                    # <= 1:45 human-narrated Devpost demo script
+│   ├── DEVPOST_SUBMISSION.md             # Hackathon submission write-up
+│   ├── OTARI_FEEDBACK.md                 # Mozilla Otari browser BYOK testing notes
+│   └── SUBMISSION_CHECKLIST.md           # Final pre-submission QA checklist
+├── origin-a-concierge/                   # Port 8001: Coordinator UI & Neuro-SAN Runtime
+│   ├── _headers                          # Static host CORS & MIME headers
+│   ├── .nojekyll                         # Preserves .well-known/ on GitHub Pages
+│   ├── .well-known/
+│   │   ├── agent-manifest.json           # Synced discovery manifest copy
+│   │   └── nsdeploy.json                 # Federation link descriptor
+│   ├── agent-manifest.json               # Root manifest (actions, peers, Otari router)
+│   ├── aidmesh_concierge.network.json    # Data-only Neuro-SAN 3-agent graph
+│   ├── links.json                        # Named peer links (clinic_peer, shelter_peer)
+│   ├── bridge/action-bridge.html         # ping/capabilities/network; blocks read_sly_data
+│   ├── lib/
+│   │   ├── agent-planner.mjs             # PII quarantine, EN/ES intent parse & follow-up Q&A
+│   │   ├── i18n.mjs                      # Symmetric EN / ES UI dictionary
+│   │   ├── private-filter.mjs            # Byte-parity copy of packages/private-filter
+│   │   └── synthesizer.mjs               # Zero-Key + Otari BYOK match synthesis
+│   ├── runtime/                          # engine.js, runner.js, ui.js, cruse.js, action-transport.js
+│   ├── index.html                        # Dual manifest <link> & modulepreload hints
+│   ├── styles.css                        # Glassmorphic motionable & responsive CSS
+│   └── site.js                           # Orchestrator & DOM action registrations
+├── origin-b-clinic-peer/                 # Port 8002: Clinic Eligibility Peer + clinics.json
+├── origin-c-shelter-peer/                # Port 8003: Shelter Availability Peer + shelters.json
+├── packages/private-filter/              # Standalone zero-dependency OSS filter + unit tests
+├── scripts/
+│   ├── dev-cors-server.py                # Fast dual-stack HTTP/1.1 CORS static server
+│   └── configure-origins.mjs             # Reversible localhost <-> production origin switcher
+└── tests/
+    ├── conformance.test.mjs              # Spec, manifest, bridge, planner, parity & secret checks
+    └── http-and-bridge.test.mjs          # Live HTTP/200, CORS OPTIONS & <50ms latency checks
+```
+
+</details>
+
+---
+
