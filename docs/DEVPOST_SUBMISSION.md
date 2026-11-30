@@ -25,7 +25,7 @@ AidMesh orchestrates a three-origin civic aid federation running purely in the b
 - **Open Agentic Web Artifacts**: Every origin ships `.nojekyll`, `_headers`, `.well-known/agent-manifest.json`, `.well-known/nsdeploy.json`, `agent-manifest.json` (`sly_data_policy.isolation_level: "strict"`), `*.network.json`, `links.json`, and `<link rel="agent-manifest">` discovery tags.
 - **Standalone Zero-Dependency OSS Filter (`packages/private-filter/`)**: Allowlist-filters payloads, throws `PrivacyViolationError` if emails, phone numbers, SSNs, or `sk-` / `otari_` / `Bearer` tokens appear anywhere in outbound queries, and computes deterministic Web Crypto / `node:crypto` SHA-256 digests.
 - **Interactive Agentic Orchestration (`runtime/runner.js` + `lib/agent-planner.mjs`)**: Maps `aidmesh_concierge.network.json` into 5 registered `website_*` browser actions, visualizes live Neuro-SAN topology & `sly_data` boundaries inside `:8001`, and includes a Judge Sandbox proving bridge vault isolation.
-- **Low-Latency Multi-Origin Serving & Cross-Origin Bridges**: Dual-stack IPv4/IPv6 HTTP/1.1 CORS server (`<50ms` local latency), `<link rel="modulepreload">` waterfall elimination, and `nsdeploy-actions-v1` hidden iframe bridges validated strictly on both caller and receiver origins (64/64 automated tests passing).
+- **Low-Latency Multi-Origin Serving & Cross-Origin Bridges**: Dual-stack IPv4/IPv6 HTTP/1.1 CORS server (`<50ms` local latency), `<link rel="modulepreload">` waterfall elimination, dynamic bridge capability routing (`resolvePeerAction`), SSE streaming Otari BYOK, and `nsdeploy-actions-v1` hidden iframe bridges validated strictly on both caller and receiver origins (73/73 automated tests passing).
 - **Deploy-Ready Tooling**: Includes `scripts/configure-origins.mjs` to cleanly parameterize Origins A, B, and C for independent HTTPS static hosts (`--origin-a/b/c` and `--reset-local`).
 
 ---
@@ -47,7 +47,7 @@ AidMesh orchestrates a three-origin civic aid federation running purely in the b
 - **[0:55–1:15] Cross-Origin Matches, Follow-up Q&A, Agent Mesh & Judge Sandbox**
   - Show real clinic and open-bed shelter cards returned concurrently over `nsdeploy-actions-v1` `postMessage` bridges, ask a follow-up question (`"Walk-ins?"`), switch to **Agent Mesh (:8001)** to click through the live Neuro-SAN topology (`runner.js`), then open **Privacy Audit** to run **Simulate Secret Leak**, **Simulate Rogue Origin**, and **Probe Origin A Bridge Isolation**.
 - **[1:15–1:30] Optional Otari BYOK & Conformance Proof**
-  - Open **AI & Otari** showing `https://api.otari.ai/api/v1` (`openai:gpt-4o-mini` stored strictly in `sessionStorage`), and switch to terminal running `node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/http-and-bridge.test.mjs` showing **64/64 passing**.
+  - Open **AI & Otari** showing `https://api.otari.ai/api/v1` (`openai:gpt-4o-mini` stored strictly in `sessionStorage`), and switch to terminal running `node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/bridge-execution.test.mjs tests/runtime-and-byok.test.mjs tests/configure-origins.test.mjs tests/http-and-bridge.test.mjs` showing **73/73 passing**.
 
 ---
 
