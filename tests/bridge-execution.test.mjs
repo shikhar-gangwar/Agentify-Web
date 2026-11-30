@@ -1,0 +1,228 @@
+// bridge-execution.test.mjs – Executes action-bridge.html scripts in an isolated VM
+// Verifies nsdeploy-actions-v1 protocol, lookup_clinics/shelters, read_sly_data denial, and rogue origin rejection.
+// Run with: node --test tests/bridge-execution.test.mjs
+
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
+const ROOT = resolve(__dirname, '..');
+
+function loadBridgeHarness(originDir, originUrl) {
+  const html = readFileSync(join(ROOT, originDir, 'bridge', 'action-bridge.html'), 'utf-8');
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch, `Missing <script> tag in ${originDir}/bridge/action-bridge.html`);
+
+  let messageListener = null;
+  const warnings = [];
+
+  const sandbox = {
+    URL,
+    Set,
+    Map,
+    Promise,
+    Number,
+    String,
+    Array,
+    Object,
+    JSON,
+    Math,
+    performance: { now: () => Date.now() },
+    console: {
+      warn: (...args) => warnings.push(args.join(' ')),
+      log: () => {},
+      error: () => {},
+    },
+    fetch: async (relUrl) => {
+      const cleaned = String(relUrl).replace(/^\.\.\//, '');
+      const filePath = join(ROOT, originDir, cleaned);
+      const raw = readFileSync(filePath, 'utf-8');
+      return {
+        ok: true,
+        status: 200,
+        json: async () => JSON.parse(raw),
+      };
+    },
+    window: {
+      location: { origin: originUrl },
+      addEventListener: (eventName, fn) => {
+        if (eventName === 'message') {
+          messageListener = fn;
+        }
+      },
+    },
+  };
+
+  vm.createContext(sandbox);
+  vm.runInContext(scriptMatch[1], sandbox);
+  assert.strictEqual(typeof messageListener, 'function', `Bridge ${originDir} did not register message listener`);
+
+  async function dispatch(data, senderOrigin = 'http://localhost:8001') {
+    const replies = [];
+    await messageListener({
+      origin: senderOrigin,
+      data,
+      source: {
+        postMessage: (msg, targetOrigin) => {
+          replies.push({ msg, targetOrigin });
+        },
+      },
+    });
+    return replies;
+  }
+
+  return { dispatch, warnings };
+}
+
+describe('Cross-origin action-bridge.html execution suite', () => {
+  it('Origin A bridge exposes discovery actions and strictly blocks read_sly_data', async () => {
+    const bridge = loadBridgeHarness('origin-a-concierge', 'http://localhost:8001');
+
+    const [pingReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-ping',
+      action: 'ping',
+      payload: {},
+    });
+    assert.strictEqual(pingReply.msg.type, 'nsdeploy-response');
+    assert.strictEqual(pingReply.msg.result.status, 'ok');
+    assert.strictEqual(pingReply.msg.result.sly_data_isolation, 'strict');
+
+    const [capsReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-caps',
+      action: 'get_capabilities',
+      payload: {},
+    });
+    assert.ok(capsReply.msg.result.website_modules.includes('website_parse_intent'));
+    assert.ok(capsReply.msg.result.website_modules.includes('website_answer_followup'));
+
+    const [netReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-net',
+      action: 'discover_network',
+      payload: {},
+    });
+    assert.strictEqual(netReply.msg.result.agents.length, 3);
+    assert.ok(netReply.msg.result.linked_peers.clinic_peer);
+
+    const [slyReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-sly',
+      action: 'read_sly_data',
+      payload: {},
+    });
+    assert.strictEqual(slyReply.msg.result.blocked, true);
+    assert.strictEqual(slyReply.msg.result.isolation_level, 'strict');
+    assert.match(slyReply.msg.result.error, /Access denied/i);
+
+    const rogueReplies = await bridge.dispatch(
+      { type: 'nsdeploy-actions-v1', requestId: 'req-evil', action: 'ping', payload: {} },
+      'https://rogue-tracker.example'
+    );
+    assert.strictEqual(rogueReplies.length, 0);
+  });
+
+  it('Origin B bridge filters clinics, resolves city aliases, checks age/ADA, and blocks rogue origins', async () => {
+    const bridge = loadBridgeHarness('origin-b-clinic-peer', 'http://localhost:8002');
+
+    const [pdxReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-b-1',
+      action: 'lookup_clinics',
+      payload: { city: 'pdx', language: 'Spanish', uninsured: true },
+    });
+    assert.strictEqual(pdxReply.targetOrigin, 'http://localhost:8001');
+    assert.strictEqual(pdxReply.msg.result.matches.length, 2);
+    assert.strictEqual(pdxReply.msg.result.matches[0].name, 'Downtown Free Clinic');
+    assert.strictEqual(pdxReply.msg.result.matches[0].eligible, true);
+    assert.strictEqual(pdxReply.msg.result.matches[0].language_match, true);
+
+    const [nycReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-b-2',
+      action: 'lookup_clinics',
+      payload: { city: 'nyc', uninsured: true },
+    });
+    assert.strictEqual(nycReply.msg.result.matches[0].city, 'New York');
+
+    const [salemReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-b-3',
+      action: 'lookup_clinics',
+      payload: { city: 'Salem', age: 14 },
+    });
+    assert.strictEqual(salemReply.msg.result.matches[0].eligible, false);
+    assert.match(salemReply.msg.result.matches[0].eligibility_note, /18\+/);
+
+    const [chiAdaReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-b-4',
+      action: 'lookup_clinics',
+      payload: { city: 'Chicago', ada_required: true },
+    });
+    assert.strictEqual(chiAdaReply.msg.result.matches[0].eligible, false);
+    assert.match(chiAdaReply.msg.result.matches[0].eligibility_note, /ADA/i);
+
+    const [capsReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-b-caps',
+      action: 'get_capabilities',
+      payload: {},
+    });
+    assert.ok(capsReply.msg.result.actions.includes('lookup_clinics'));
+
+    const rogueReplies = await bridge.dispatch(
+      { type: 'nsdeploy-actions-v1', requestId: 'req-b-evil', action: 'lookup_clinics', payload: { city: 'Portland' } },
+      'https://untrusted.example'
+    );
+    assert.strictEqual(rogueReplies.length, 0);
+  });
+
+  it('Origin C bridge filters shelters by beds, family policy, ADA, and blocks rogue origins', async () => {
+    const bridge = loadBridgeHarness('origin-c-shelter-peer', 'http://localhost:8003');
+
+    const [familyReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-c-1',
+      action: 'lookup_shelters',
+      payload: { city: 'Portland', family_household: true, language: 'Spanish' },
+    });
+    const matches = familyReply.msg.result.matches;
+    assert.strictEqual(matches.length, 2);
+    assert.strictEqual(matches[0].name, 'Family Haven Shelter');
+    assert.strictEqual(matches[0].eligible, true);
+    assert.strictEqual(matches[1].name, 'Hope Emergency Shelter');
+    assert.strictEqual(matches[1].eligible, false);
+    assert.match(matches[1].eligibility_note, /Individual adults only/i);
+
+    const [salemOpenReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-c-2',
+      action: 'lookup_shelters',
+      payload: { city: 'Salem' },
+    });
+    assert.strictEqual(salemOpenReply.msg.result.matches.length, 1);
+    assert.strictEqual(salemOpenReply.msg.result.matches[0].name, 'Cascadia Warm Refuge');
+
+    const [salemFullReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-c-3',
+      action: 'lookup_shelters',
+      payload: { city: 'Salem', include_full: true, ada_required: true },
+    });
+    assert.strictEqual(salemFullReply.msg.result.matches.length, 2);
+    const fullShelter = salemFullReply.msg.result.matches.find((s) => s.name === 'Safe Night Shelter');
+    assert.strictEqual(fullShelter.eligible, false);
+
+    const rogueReplies = await bridge.dispatch(
+      { type: 'nsdeploy-actions-v1', requestId: 'req-c-evil', action: 'lookup_shelters', payload: { city: 'Portland' } },
+      'https://untrusted.example'
+    );
+    assert.strictEqual(rogueReplies.length, 0);
+  });
+});
