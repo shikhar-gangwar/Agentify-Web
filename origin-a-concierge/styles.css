@@ -1476,6 +1476,16 @@ textarea:focus {
   text-decoration: underline;
 }
 
+.match-hop-note {
+  margin-top: 0.2rem;
+  font-size: 0.77rem;
+  color: #3730a3;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  padding: 0.28rem 0.55rem;
+}
+
 .empty-state,
 .loading-state {
   text-align: center;
@@ -1554,6 +1564,17 @@ textarea:focus {
 .mesh-boundary-label {
   fill: #6d28d9;
   font-size: 9.5px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.mesh-path.hop-path {
+  stroke: var(--shelter);
+}
+
+.mesh-hop-label {
+  fill: #3730a3;
+  font-size: 8.5px;
   font-weight: 700;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -1848,6 +1869,16 @@ textarea:focus {
 .consent-peer-url {
   color: var(--accent);
   font-size: 0.75rem;
+}
+
+.consent-hop-note {
+  margin-top: 0.25rem;
+  font-size: 0.72rem;
+  color: #3730a3;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  padding: 0.22rem 0.48rem;
 }
 
 .toggle-chips {

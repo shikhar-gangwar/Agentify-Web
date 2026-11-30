@@ -156,6 +156,7 @@ const state = {
   lastDigest: null,
   lastBridgeMs: null,
   lastOutboundPayload: null,
+  lastHopInfo: null,
   busy: false,
 };
 
@@ -843,6 +844,7 @@ function renderAgentMeshTab() {
   const peerClinic = state.peers.find((p) => p.key === 'clinic_peer');
   const peerShelter = state.peers.find((p) => p.key === 'shelter_peer');
   const flowingClass = (state.lastClinics.length + state.lastShelters.length > 0 || state.busy) ? 'flowing' : '';
+  const hopFlowClass = (state.lastHopInfo?.performed || flowingClass) ? 'flowing' : '';
 
   const toolRows = state.toolTable.flatMap((entry) =>
     entry.actions.map((act) => ({ agent: entry.name, action: act.name, registered: act.registered }))
@@ -861,12 +863,19 @@ function renderAgentMeshTab() {
     const bridgeStatus = peer?.bridgeCapabilities
       ? `Bridge Verified ✓ (${bridgeActs.join(', ')})`
       : 'Bridge: nsdeploy-actions-v1';
+    const hopTarget = selectedName === 'clinic_peer'
+      ? (peer?.links?.shelter_peer || peer?.bridgeNetwork?.linked_peers?.shelter_peer)
+      : null;
+    const hopPill = hopTarget
+      ? `<span class="pill pill-info">Multi-hop B→C (max_hop_depth: ${escapeHTML(String(peer?.manifest?.max_hop_depth ?? 1))}) &rarr; ${escapeHTML(new URL(hopTarget).origin)}</span>`
+      : '';
     inspectorHtml = `
       <h3>🌐 ${escapeHTML(peer?.manifest?.brand?.name || selectedName)} (${escapeHTML(peer?.origin || 'peer')})</h3>
       <p>${escapeHTML(peer?.manifest?.brand?.description || 'Independent CORS-enabled peer node.')}</p>
       <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
         <span class="pill ${peer?.online ? 'pill-ok' : 'pill-warn'}">${peer?.online ? 'CORS Online' : 'Offline'}</span>
         <span class="pill pill-info">${escapeHTML(bridgeStatus)}</span>
+        ${hopPill}
         <span class="pill pill-privacy">allow_external_leak: false</span>
       </div>`;
   } else if (selectedAgent) {
@@ -905,6 +914,8 @@ function renderAgentMeshTab() {
         <path class="mesh-path ${flowingClass}" d="M 500 4 L 500 82" />
         <path class="mesh-path ${flowingClass}" d="M 500 36 C 480 62, 120 50, 100 82" />
         <path class="mesh-path ${flowingClass}" d="M 500 36 C 460 60, 320 52, 300 82" />
+        <path class="mesh-path hop-path ${hopFlowClass}" d="M 118 82 Q 200 58 282 82" />
+        <text x="200" y="64" text-anchor="middle" class="mesh-hop-label">B→C hop (depth 1 · non-PII)</text>
       </svg>
 
       <div class="mesh-nodes-grid">
@@ -1388,6 +1399,7 @@ function bindEvents() {
     state.lastDigest = null;
     state.lastBridgeMs = null;
     state.lastOutboundPayload = null;
+    state.lastHopInfo = null;
     state.activeFilter = 'all';
     document.getElementById('intake-form').reset();
     document.getElementById('ask-prompt-input').value = '';
@@ -1521,7 +1533,22 @@ async function handleIntakeSubmit(e) {
         ? (discovered?.manifest?.brand?.name || 'Free Clinic Eligibility Peer')
         : (discovered?.manifest?.brand?.name || 'Emergency Shelter Availability Peer');
       const capability = key === 'clinic_peer' ? 'Clinic Eligibility' : 'Bed Availability';
-      return { key, label, origin, bridgeUrl, action, capability };
+
+      let multiHop = null;
+      if (key === 'clinic_peer') {
+        const hopUrl = discovered?.links?.shelter_peer
+          || discovered?.bridgeNetwork?.linked_peers?.shelter_peer
+          || (discovered?.manifest?.max_hop_depth >= 1 ? state.links?.shelter_peer : null);
+        if (hopUrl) {
+          multiHop = {
+            toOrigin: new URL(hopUrl).origin,
+            action: 'lookup_shelters',
+            maxHopDepth: discovered?.manifest?.max_hop_depth ?? 1,
+            allowedFields: discovered?.bridgeCapabilities?.hop_allowed_fields || ['city', 'ada_required', 'language'],
+          };
+        }
+      }
+      return { key, label, origin, bridgeUrl, action, capability, multiHop };
     });
 
     // Step 3: User Consent Card
@@ -1582,12 +1609,26 @@ async function handleIntakeSubmit(e) {
     const clinics = [];
     const shelters = [];
     const peerErrors = [];
+    state.lastHopInfo = null;
 
     for (const outcome of peerOutcomes) {
       if (outcome.status === 'fulfilled') {
         const { target, res } = outcome.value;
         const rows = Array.isArray(res?.matches) ? res.matches : [];
-        if (target.key === 'clinic_peer') clinics.push(...rows);
+        if (target.key === 'clinic_peer') {
+          clinics.push(...rows);
+          if (res?.colocated_shelter_hop) {
+            state.lastHopInfo = res.colocated_shelter_hop;
+            if (res.colocated_shelter_hop.performed) {
+              const hop = res.colocated_shelter_hop;
+              addTrace(
+                'Multi-Hop B→C',
+                `${hop.from_origin} → ${hop.to_origin} (depth ${hop.hop_depth}/${hop.max_hop_depth}, fields: [${(hop.forwarded_fields || []).join(', ')}]) found ${hop.shelters_found?.length ?? 0} co-located shelter(s)`,
+                'ok'
+              );
+            }
+          }
+        }
         if (target.key === 'shelter_peer') shelters.push(...rows);
       } else {
         peerErrors.push(outcome.reason?.message || 'Peer bridge timeout');
