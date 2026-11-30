@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+/**
+ * configure-origins.mjs – Safely configures Origin A, B, and C URLs across
+ * manifests, .well-known/nsdeploy.json, links.json, and bridge ALLOWED_ORIGINS.
+ *
+ * Usage:
+ *   node scripts/configure-origins.mjs --check
+ *   node scripts/configure-origins.mjs --reset-local
+ *   node scripts/configure-origins.mjs \
+ *     --origin-a https://aidmesh-concierge.github.io \
+ *     --origin-b https://aidmesh-clinic.pages.dev \
+ *     --origin-c https://aidmesh-shelter.pages.dev
+ */
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
+const ROOT = resolve(__dirname, '..');
+
+const DEFAULTS = {
+  originA: 'http://localhost:8001',
+  originB: 'http://localhost:8002',
+  originC: 'http://localhost:8003',
+};
+
+export function normalizeOrigin(urlStr) {
+  const u = new URL(urlStr);
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+    throw new Error(`Unsupported origin protocol: ${urlStr}`);
+  }
+  return u.origin;
+}
+
+function readJson(relPath) {
+  return JSON.parse(readFileSync(join(ROOT, relPath), 'utf-8'));
+}
+
+function writeJson(relPath, obj) {
+  writeFileSync(join(ROOT, relPath), `${JSON.stringify(obj, null, 2)}\n`, 'utf-8');
+}
+
+function buildAllowedOriginList({ originA, originB, originC }) {
+  const list = [originA, originB, originC];
+  if (originA === DEFAULTS.originA) {
+    list.push('http://127.0.0.1:8001', 'http://127.0.0.1:8002', 'http://127.0.0.1:8003');
+  }
+  return Array.from(new Set(list));
+}
+
+function updateBridgeAllowedOrigins(relPath, originsList) {
+  const full = join(ROOT, relPath);
+  const src = readFileSync(full, 'utf-8');
+  const formatted = originsList.map((o) => `  '${o}'`).join(',\n');
+  const replacement = `const ALLOWED_ORIGINS = new Set([\n${formatted}\n]);`;
+  const updated = src.replace(/const ALLOWED_ORIGINS = new Set\(\[[\s\S]*?\]\);/, replacement);
+  if (updated === src && !src.includes(replacement)) {
+    throw new Error(`Could not locate ALLOWED_ORIGINS block in ${relPath}`);
+  }
+  writeFileSync(full, updated, 'utf-8');
+}
+
+export function applyOriginConfiguration({ originA, originB, originC }) {
+  const a = normalizeOrigin(originA);
+  const b = normalizeOrigin(originB);
+  const c = normalizeOrigin(originC);
+
+  // Origin A
+  const manifestA = readJson('origin-a-concierge/agent-manifest.json');
+  manifestA.brand.url = a;
+  manifestA.allowed_peers = [b, c];
+  writeJson('origin-a-concierge/agent-manifest.json', manifestA);
+
+  const nsA = readJson('origin-a-concierge/.well-known/nsdeploy.json');
+  nsA.site_url = `${a}/`;
+  nsA.imports = [b, c];
+  writeJson('origin-a-concierge/.well-known/nsdeploy.json', nsA);
+
+  writeJson('origin-a-concierge/links.json', {
+    clinic_peer: `${b}/clinic_eligibility`,
+    shelter_peer: `${c}/shelter_availability`,
+  });
+
+  // Origin B
+  const manifestB = readJson('origin-b-clinic-peer/agent-manifest.json');
+  manifestB.brand.url = b;
+  manifestB.allowed_peers = [a];
+  writeJson('origin-b-clinic-peer/agent-manifest.json', manifestB);
+
+  const nsB = readJson('origin-b-clinic-peer/.well-known/nsdeploy.json');
+  nsB.site_url = `${b}/`;
+  writeJson('origin-b-clinic-peer/.well-known/nsdeploy.json', nsB);
+
+  // Origin C
+  const manifestC = readJson('origin-c-shelter-peer/agent-manifest.json');
+  manifestC.brand.url = c;
+  manifestC.allowed_peers = [a];
+  writeJson('origin-c-shelter-peer/agent-manifest.json', manifestC);
+
+  const nsC = readJson('origin-c-shelter-peer/.well-known/nsdeploy.json');
+  nsC.site_url = `${c}/`;
+  writeJson('origin-c-shelter-peer/.well-known/nsdeploy.json', nsC);
+
+  // Bridges
+  const allowList = buildAllowedOriginList({ originA: a, originB: b, originC: c });
+  updateBridgeAllowedOrigins('origin-a-concierge/bridge/action-bridge.html', allowList);
+  updateBridgeAllowedOrigins('origin-b-clinic-peer/bridge/action-bridge.html', allowList);
+  updateBridgeAllowedOrigins('origin-c-shelter-peer/bridge/action-bridge.html', allowList);
+
+  return { originA: a, originB: b, originC: c };
+}
+
+export function checkOriginConsistency() {
+  const manifestA = readJson('origin-a-concierge/agent-manifest.json');
+  const manifestB = readJson('origin-b-clinic-peer/agent-manifest.json');
+  const manifestC = readJson('origin-c-shelter-peer/agent-manifest.json');
+  const linksA = readJson('origin-a-concierge/links.json');
+
+  const urlA = normalizeOrigin(manifestA.brand.url);
+  const urlB = normalizeOrigin(manifestB.brand.url);
+  const urlC = normalizeOrigin(manifestC.brand.url);
+
+  if (!manifestA.allowed_peers.includes(urlB) || !manifestA.allowed_peers.includes(urlC)) {
+    throw new Error('Origin A allowed_peers does not match Origin B & C brand URLs');
+  }
+  if (!manifestB.allowed_peers.includes(urlA) || !manifestC.allowed_peers.includes(urlA)) {
+    throw new Error('Peer allowed_peers does not match Origin A brand URL');
+  }
+  if (normalizeOrigin(linksA.clinic_peer) !== urlB || normalizeOrigin(linksA.shelter_peer) !== urlC) {
+    throw new Error('Origin A links.json destinations do not match Origin B & C URLs');
+  }
+  return { originA: urlA, originB: urlB, originC: urlC };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const getFlag = (name) => {
+    const idx = args.indexOf(name);
+    return idx !== -1 ? args[idx + 1] : null;
+  };
+
+  if (args.includes('--check')) {
+    const status = checkOriginConsistency();
+    console.log('✓ Origin configuration consistent:', status);
+    process.exit(0);
+  }
+
+  if (args.includes('--reset-local')) {
+    const out = applyOriginConfiguration(DEFAULTS);
+    console.log('✓ Reset all AidMesh origins to localhost:', out);
+    process.exit(0);
+  }
+
+  const originA = getFlag('--origin-a');
+  const originB = getFlag('--origin-b');
+  const originC = getFlag('--origin-c');
+  if (!originA || !originB || !originC) {
+    console.error('Provide --reset-local, --check, or all three of --origin-a, --origin-b, --origin-c');
+    process.exit(1);
+  }
+  const out = applyOriginConfiguration({ originA, originB, originC });
+  console.log('✓ Updated AidMesh production origins:', out);
+}
