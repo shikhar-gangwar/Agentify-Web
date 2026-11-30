@@ -243,40 +243,63 @@ AidMesh is wired as a working 3-origin Open Agentic Web mesh today, and its stat
 </details>
 
 <details>
-<summary><strong>3. Switch to Dynamic Capability Routing via <code>discover_network</code> & <code>get_capabilities</code></strong></summary>
+<summary><strong>3. Live Capability Handshake & Dynamic Action Resolution (Implemented)</strong></summary>
 
-- Every origin bridge ([Origin A bridge](origin-a-concierge/bridge/action-bridge.html), [Origin B bridge](origin-b-clinic-peer/bridge/action-bridge.html), [Origin C bridge](origin-c-shelter-peer/bridge/action-bridge.html)) already handles `ping`, `get_capabilities`, and `discover_network` over `postMessage`.
-- Upgrade `intake_coordinator` in [origin-a-concierge/site.js](origin-a-concierge/site.js) to query `discover_network` and `get_capabilities` dynamically across allowlisted `links.json` peers, matching user intent to advertised peer tags/actions rather than fixed peer keys.
+- Every origin bridge ([Origin A bridge](origin-a-concierge/bridge/action-bridge.html), [Origin B bridge](origin-b-clinic-peer/bridge/action-bridge.html), [Origin C bridge](origin-c-shelter-peer/bridge/action-bridge.html)) handles `ping`, `get_capabilities`, and `discover_network` over `postMessage`.
+- On boot, `site.js` probes live peer bridges via `invokePeerAction()` and uses `resolvePeerAction()` in [origin-a-concierge/runtime/engine.js](origin-a-concierge/runtime/engine.js) to resolve peer module actions dynamically from verified capabilities before rendering the Consent Card.
 
 </details>
 
 <details>
-<summary><strong>4. Enable Multi-Hop Peer-to-Peer Agent Handoffs</strong></summary>
+<summary><strong>4. Enable Multi-Hop Peer-to-Peer Agent Handoffs (Planned Next-Tier)</strong></summary>
 
 - Populate [origin-b-clinic-peer/links.json](origin-b-clinic-peer/links.json) (currently `{}`) with `"shelter_peer": "http://localhost:8003/shelter_availability"` and list `:8003` in Origin B's `allowed_peers` so the clinic agent can request co-located shelter bed availability on non-PII criteria, while Origin A continues blocking `read_sly_data` cross-origin access.
 
 </details>
 
 <details>
-<summary><strong>5. Stream Live Token Guidance via Mozilla Otari BYOK</strong></summary>
+<summary><strong>5. Stream Live Token Guidance via Mozilla Otari BYOK (Implemented)</strong></summary>
 
-- In [origin-a-concierge/lib/synthesizer.mjs](origin-a-concierge/lib/synthesizer.mjs) and [origin-a-concierge/lib/agent-planner.mjs](origin-a-concierge/lib/agent-planner.mjs), pass `stream: true` to `${base}/chat/completions` and read chunks with `ReadableStream` / `TextDecoderStream` to progressively render `match_synthesizer` output in `#synthesis-banner` — keeping `quarantineInlinePii()`, `assertNoSecrets()`, and Zero-Key deterministic fallback intact.
+- [origin-a-concierge/lib/synthesizer.mjs](origin-a-concierge/lib/synthesizer.mjs) passes `stream: true` when an `onToken` callback is supplied, parsing SSE `data:` chunks progressively into `#synthesis-banner` while keeping `quarantineInlinePii()`, `assertNoSecrets()`, and Zero-Key deterministic fallback intact.
 
 </details>
 
 <details>
 <summary><strong>6. Connect Peer Bridges to Live Open Civic Feeds & Publish <code>@aidmesh/private-filter</code></strong></summary>
 
-- **Live Peer Directories:** Swap or augment `fetch('../data/clinics.json')` / `fetch('../data/shelters.json')` inside Origin B & C bridges with live CORS-enabled municipal 211 APIs, real-time shelter occupancy endpoints, or FHIR `HealthcareService` catalogs without sending user PII off Origin A.
+- **Live Peer Directories:** Swap or augment `fetch('../data/clinics.json')` / `fetch('../data/shelters.json')` inside Origin B & C bridges with live CORS-enabled municipal 211 / OpenReferral HSDS APIs, real-time shelter occupancy endpoints, or FHIR `HealthcareService` catalogs without sending user PII off Origin A.
 - **Reusable OSS Package:** Publish [packages/private-filter/](packages/private-filter/) to npm (`npm publish`) for external Open Agentic Web builders, keeping [origin-a-concierge/lib/private-filter.mjs](origin-a-concierge/lib/private-filter.mjs) byte-identical (verified automatically by [tests/conformance.test.mjs](tests/conformance.test.mjs)).
 
 </details>
 
+### Goal Expansion Plan (Winning 1st Place & Post-Challenge Evolution)
+
+| Phase | Target Deliverable | Impact on Judging Criteria |
+| :--- | :--- | :--- |
+| **Go-Live Gate** | Deploy Origins A/B/C to 3 HTTPS static hosts, run `configure-origins.mjs`, verify with `verify-live-origins.mjs`, and record live Otari observations in [docs/OTARI_FEEDBACK.md](docs/OTARI_FEEDBACK.md) | Satisfies **Stage One Pass/Fail Gate** (public live URL + Open Agentic Web compliance + Otari feedback) |
+| **Civic Mesh Expansion** | Add `origin-d-food-peer/` (food pantries) + OpenReferral HSDS JSON adapter + multi-hop B↔C handoff (`origin-b-clinic-peer/links.json`) | Multiplies **Technological Implementation** & **Quality of the Idea** |
+| **OSS Ecosystem & Accessibility** | Publish `@aidmesh/private-filter` to npm + add compact `@media print` wallet card summary | Boosts **Potential Impact** & **Design** |
+
 > [!NOTE]
 > After extending any agent, manifest, or peer bridge, always validate everything with:
 > ```bash
-> node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/http-and-bridge.test.mjs && node scripts/configure-origins.mjs --check
+> node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/bridge-execution.test.mjs tests/runtime-and-byok.test.mjs tests/configure-origins.test.mjs tests/http-and-bridge.test.mjs && node scripts/configure-origins.mjs --check
 > ```
+
+---
+
+## Documentation & Resources
+
+| Resource | Purpose |
+| :--- | :--- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Multi-origin topology, JSON contracts, `website_*` DOM action schemas, and consent flow |
+| [packages/private-filter/](packages/private-filter/README.md) | Reusable zero-dependency `@aidmesh/private-filter` OSS package (`filterPayload`, `assertNoSecrets`, `sha256Digest`, `filterWithAudit`) |
+| [docs/WINNING_ROADMAP.md](docs/WINNING_ROADMAP.md) | Challenge rules, rubric alignment, gap audit, and deployment/submission roadmap |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | Overall project progress tracker across completed segments, tests, and remaining milestones |
+| [docs/OTARI_FEEDBACK.md](docs/OTARI_FEEDBACK.md) | Mozilla Otari BYOK integration architecture and browser developer feedback |
+| [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | 90-second human-narrated demo walkthrough and screenshot checklist |
+| [docs/DEVPOST_SUBMISSION.md](docs/DEVPOST_SUBMISSION.md) | Hackathon submission overview and built-with summary |
+| [docs/SUBMISSION_CHECKLIST.md](docs/SUBMISSION_CHECKLIST.md) | Pre-submission verification checklist |
 
 ---
 
