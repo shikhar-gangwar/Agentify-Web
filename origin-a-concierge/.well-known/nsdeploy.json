@@ -5,8 +5,15 @@
   "identity": "aidmesh_concierge",
   "manifest": "agent-manifest.json",
   "bridge": "bridge/action-bridge.html",
-  "networks": ["aidmesh_concierge.network.json"],
-  "exports": ["agent-manifest.json", "links.json"],
+  "networks": [
+    "aidmesh_concierge.network.json"
+  ],
+  "exports": [
+    "agent-manifest.json",
+    ".well-known/agent-manifest.json",
+    "aidmesh_concierge.network.json",
+    "links.json"
+  ],
   "imports": [
     "http://localhost:8002",
     "http://localhost:8003"
