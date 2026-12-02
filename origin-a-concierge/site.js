@@ -630,7 +630,7 @@ function renderPipeline() {
   container.innerHTML = `
     <div class="pipeline-progress"><div class="pipeline-progress-fill" style="width:${pct}%"></div></div>
     <div class="pipeline-row-head">
-      <span>🤖 Neuro-SAN Agent Pipeline (${doneCount}/${PIPELINE_STEPS.length})</span>
+      <span class="pipeline-row-title">${icon('cpu', { size: 14 })} ${lang === 'es' ? 'Flujo de agentes Neuro-SAN' : 'Neuro-SAN Agent Pipeline'} (${doneCount}/${PIPELINE_STEPS.length})</span>
       <button type="button" class="btn btn-link btn-xs" id="toggle-pipeline-steps-btn">
         ${state.pipelineExpanded ? (lang === 'es' ? 'Ocultar pasos' : 'Hide steps') : (lang === 'es' ? 'Ver pasos' : 'Show steps')}
       </button>
@@ -638,13 +638,13 @@ function renderPipeline() {
     <div class="pipeline-steps-list ${state.pipelineExpanded ? '' : 'hidden'}">
       ${PIPELINE_STEPS.map((step) => {
     const st = pipelineStatus.get(step.id);
-    const icon = st.status === 'active'
-      ? '<span style="font-size:0.75rem;animation:spin 0.65s linear infinite;display:inline-block">⟳</span>'
-      : step.icon;
+    const stepIcon = st.status === 'active'
+      ? `<span style="animation:spin 0.7s linear infinite;display:inline-flex">${icon('refresh', { size: 12 })}</span>`
+      : icon(step.icon, { size: 12 });
     const label = lang === 'es' ? step.es : step.en;
     return `
           <div class="pipeline-step step-${escapeHTML(st.status)}">
-            <div class="pipeline-step-icon icon-${escapeHTML(st.status)}">${icon}</div>
+            <div class="pipeline-step-icon icon-${escapeHTML(st.status)}">${stepIcon}</div>
             <div class="pipeline-step-body">
               <span class="pipeline-step-name">${escapeHTML(label)}</span>
               ${st.msg ? `<span class="pipeline-step-msg">&mdash; ${escapeHTML(st.msg)}</span>` : ''}
@@ -670,7 +670,7 @@ function updatePrivateCountBadge() {
     return el && String(el.value || '').trim().length > 0;
   }).length;
   if (filledCount > 0) {
-    pill.textContent = state.lang === 'es' ? `🔒 ${filledCount} guardados aquí` : `🔒 ${filledCount} locked locally`;
+    pill.innerHTML = `${icon('lock', { size: 11 })} ${filledCount} ${state.lang === 'es' ? 'aquí' : 'local'}`;
     pill.classList.remove('hidden');
   } else {
     pill.classList.add('hidden');
@@ -732,8 +732,8 @@ function renderAuditVaultSummary() {
     <div class="audit-split">
       <div class="audit-card vault">
         <div class="consent-section-label">${escapeHTML(t(state.lang, 'consentLockedLabel'))}</div>
-        <div style="font-size:0.8rem;color:var(--lock-ink);font-weight:700;">
-          ${privateHeld.length > 0 ? privateHeld.map((k) => `🔒 ${escapeHTML(k)}`).join(' · ') : (state.lang === 'es' ? 'Vacío (0 campos privados)' : 'Empty (0 private fields held)')}
+        <div style="font-size:0.8rem;color:var(--vault-ink);font-weight:600;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          ${privateHeld.length > 0 ? privateHeld.map((k) => `<span class="pill pill-locked">${icon('lock', { size: 11 })} ${escapeHTML(k)}</span>`).join('') : (state.lang === 'es' ? 'Vacío (0 campos privados)' : 'Empty (0 private fields held)')}
         </div>
       </div>
       <div class="audit-card">
