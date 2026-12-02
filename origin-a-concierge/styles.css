@@ -1390,104 +1390,90 @@ textarea:focus {
 .match-list {
   display: flex;
   flex-direction: column;
-  gap: 0.78rem;
+  gap: 12px;
 }
 
 .match-card {
   border: 1px solid var(--border-light);
-  border-left: 4px solid var(--primary);
   border-radius: var(--radius-md);
-  padding: 0.95rem 1.05rem;
-  background: var(--surface-alt);
-  animation: cardIn 0.3s var(--spring) both;
-  transition: box-shadow 0.2s var(--ease), transform 0.2s var(--ease), background 0.2s var(--ease);
+  padding: var(--space-3);
+  background: var(--surface);
+  animation: cardIn 0.28s var(--spring) both;
+  transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease), transform 0.18s var(--spring);
 }
 
 .match-card:hover {
-  background: #ffffff;
-  box-shadow: var(--shadow);
-  transform: translateY(-2px);
-}
-
-.match-card-shelter {
-  border-left-color: var(--shelter);
-}
-
-.match-card:nth-child(1) {
-  animation-delay: 0.00s;
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
 }
 
 .match-card:nth-child(2) {
-  animation-delay: 0.05s;
+  animation-delay: 0.04s;
 }
 
 .match-card:nth-child(3) {
-  animation-delay: 0.10s;
+  animation-delay: 0.08s;
 }
 
 .match-card:nth-child(4) {
-  animation-delay: 0.15s;
-}
-
-.match-card:nth-child(5) {
-  animation-delay: 0.20s;
-}
-
-.match-card:nth-child(6) {
-  animation-delay: 0.25s;
+  animation-delay: 0.12s;
 }
 
 .match-card-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .match-badges-row {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .match-card-header h3 {
-  margin: 0.32rem 0 0.2rem;
+  margin: 8px 0 4px;
   font-size: 1.01rem;
-  font-weight: 800;
-  color: var(--ink);
+  font-weight: 700;
 }
 
 .peer-origin-tag {
   font-size: 0.71rem;
   color: var(--muted);
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
 }
 
 .bed-meter {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  margin: 0.42rem 0;
+  gap: 10px;
+  margin: 8px 0;
 }
 
 .bed-meter-track {
   flex: 1;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--border-light);
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
   overflow: hidden;
 }
 
 .bed-meter-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--shelter), #818cf8);
-  border-radius: 999px;
-  transition: width 0.55s var(--spring);
+  background: var(--primary);
+  border-radius: var(--radius-pill);
+  transition: width 0.5s var(--spring);
 }
 
 .bed-meter-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-soft);
   font-weight: 600;
   white-space: nowrap;
@@ -1496,15 +1482,18 @@ textarea:focus {
 .match-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0.38rem 0 0.52rem;
+  gap: 6px;
+  margin: 8px 0 10px;
 }
 
 .meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 0.75rem;
-  background: #ffffff;
+  background: var(--surface-subtle);
   border: 1px solid var(--border-light);
-  padding: 0.16rem 0.52rem;
+  padding: 3px 8px;
   border-radius: 6px;
   color: var(--ink-soft);
   font-weight: 500;
@@ -1513,7 +1502,9 @@ textarea:focus {
 .match-footer-rows {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-light);
 }
 
 .match-address-row {
@@ -1521,79 +1512,89 @@ textarea:focus {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .match-address,
 .match-transit,
 .match-contact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.82rem;
   color: var(--muted);
 }
 
 .match-contact a {
-  color: var(--accent);
-  font-weight: 700;
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   text-decoration: none;
 }
 
 .match-contact a:hover {
+  color: var(--primary);
   text-decoration: underline;
 }
 
 .match-hop-note {
-  margin-top: 0.2rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
   font-size: 0.77rem;
-  color: #3730a3;
-  background: #eef2ff;
-  border: 1px solid #c7d2fe;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-light);
   border-radius: 6px;
-  padding: 0.28rem 0.55rem;
+  padding: 5px 10px;
 }
 
 .empty-state,
 .loading-state {
   text-align: center;
-  padding: 2rem 1.4rem;
-  background: var(--surface-alt);
-  border: 1.5px dashed var(--border);
+  padding: var(--space-5) var(--space-3);
+  background: var(--surface-subtle);
+  border: 1px dashed var(--border);
   border-radius: var(--radius-md);
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: 0.86rem;
 }
 
 .empty-state strong {
   display: block;
   color: var(--ink);
   font-size: 0.96rem;
-  margin-bottom: 0.35rem;
+  margin-bottom: 6px;
 }
 
 .loading-state {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
+  gap: 10px;
 }
 
 .spinner {
-  width: 26px;
-  height: 26px;
-  border: 3px solid var(--border-light);
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid var(--border-light);
   border-top-color: var(--primary);
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
 
-/* ── Interactive Multi-Origin Agent Mesh (:8001 Graph) ─────────── */
+/* ── Agent Mesh Topology (:8001) ────────────────────────────────── */
 .mesh-canvas {
   position: relative;
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
-  background: radial-gradient(circle at 50% 0%, #f8fafc 0%, #f1f5f9 100%);
-  padding: 1rem;
+  background: var(--surface-subtle);
+  padding: var(--space-3);
   overflow: hidden;
-  margin-bottom: 0.9rem;
+  margin-bottom: var(--space-3);
 }
 
 .mesh-svg-edges {
