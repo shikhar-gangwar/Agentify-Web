@@ -42,7 +42,11 @@ const dataReady = fetch('../data/clinics.json')
   });
 
 function normalizeCityQuery(raw) {
-  const cleaned = String(raw || '').split(',')[0].trim().toLowerCase();
+  const cleaned = String(raw || '')
+    .split(',')[0]
+    .replace(/\s+(?:or|wa|ny|tx|il)$/i, '')
+    .trim()
+    .toLowerCase();
   if (cleaned === 'nyc' || cleaned === 'new york city' || cleaned === 'manhattan' || cleaned === 'brooklyn') return 'new york';
   if (cleaned === 'pdx') return 'portland';
   return cleaned;
