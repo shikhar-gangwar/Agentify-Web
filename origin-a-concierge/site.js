@@ -1325,19 +1325,31 @@ function bindEvents() {
     const key = rawInput || sessionStorage.getItem('otari_key') || '';
     const statusEl = document.getElementById('byok-test-status');
     if (!key) {
-      if (statusEl) statusEl.textContent = 'Paste a key first to test /models (Zero-Key mode works without one).';
+      if (statusEl) {
+        statusEl.textContent = state.lang === 'es'
+          ? 'Pega una clave primero para probar /models (el modo sin clave ya funciona).'
+          : 'Paste a key first to test /models (Zero-Key mode works without one).';
+      }
       return;
     }
-    if (statusEl) statusEl.textContent = 'Checking endpoint...';
+    if (statusEl) statusEl.textContent = state.lang === 'es' ? 'Verificando endpoint...' : 'Checking endpoint...';
     try {
       const res = await fetch(`${ep}/models`, { headers: { Authorization: `Bearer ${key}` } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       const count = Array.isArray(json?.data) ? json.data.length : '?';
-      if (statusEl) statusEl.textContent = `Connected ✓ (${count} models listed)`;
+      if (statusEl) {
+        statusEl.textContent = state.lang === 'es'
+          ? `Conectado ✓ (${count} modelos disponibles)`
+          : `Connected ✓ (${count} models listed)`;
+      }
       addTrace('Otari Check', `Verified ${ep}/models (${count} models)`, 'ok');
     } catch (err) {
-      if (statusEl) statusEl.textContent = `Unavailable (${err.message}) — Zero-Key fallback active`;
+      if (statusEl) {
+        statusEl.textContent = state.lang === 'es'
+          ? `No disponible (${err.message}) — respaldo local activo`
+          : `Unavailable (${err.message}) — Zero-Key fallback active`;
+      }
       addTrace('Otari Check', `Endpoint check failed (${err.message})`, 'warn');
     }
   });
