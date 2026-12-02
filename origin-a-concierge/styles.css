@@ -1,39 +1,67 @@
-/* AidMesh Concierge — Calm, Natural, Motionable Open Agentic Web UI
+/* AidMesh — Restrained, Motion-Crafted Civic Aid Design System
+   Strict 8px spacing scale · WCAG AA+ contrast · Zero neon/purple gradients
    SPDX-License-Identifier: Apache-2.0 */
 
 :root {
-  --bg: #f2f5f7;
+  --bg: #fafaf9;
   --surface: #ffffff;
-  --surface-alt: #f8fafc;
-  --surface-glass: rgba(255, 255, 255, 0.78);
-  --ink: #0f172a;
-  --ink-soft: #334155;
-  --muted: #64748b;
-  --border: #cbd5e1;
-  --border-light: #e2e8f0;
+  --surface-alt: #f4f4f5;
+  --surface-subtle: #fafaf9;
+  --surface-glass: rgba(255, 255, 255, 0.86);
+
+  --ink: #18181b;
+  --ink-soft: #3f3f46;
+  --muted: #52525b;
+
+  --border: #d4d4d8;
+  --border-light: #e4e4e7;
+
+  /* Single deliberate brand accent: Deep Pine Teal */
   --primary: #0f766e;
-  --primary-light: #ccfbf1;
-  --primary-soft: #f0fdfa;
-  --primary-hover: #0d5c56;
-  --primary-glow: rgba(15, 118, 110, 0.16);
-  --accent: #0369a1;
-  --shelter: #4f46e5;
-  --shelter-light: #e0e7ff;
-  --ok-bg: #dcfce7;
-  --ok-ink: #166534;
-  --warn-bg: #fef3c7;
-  --warn-ink: #92400e;
-  --err-bg: #fee2e2;
-  --err-ink: #991b1b;
-  --lock-bg: #ede9fe;
-  --lock-ink: #5b21b6;
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
-  --shadow: 0 6px 24px rgba(15, 23, 42, 0.06), 0 1px 4px rgba(15, 23, 42, 0.04);
-  --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.18), 0 4px 16px rgba(15, 23, 42, 0.08);
-  --radius: 16px;
-  --radius-md: 11px;
+  --primary-hover: #115e59;
+  --primary-tint: #f0fdfa;
+  --primary-border: #99f6e4;
+  --primary-glow: rgba(15, 118, 110, 0.14);
+
+  /* Neutral vault & category tokens */
+  --vault-bg: #f4f4f5;
+  --vault-border: #d4d4d8;
+  --vault-ink: #27272a;
+
+  /* Semantic tokens */
+  --ok-bg: #f0fdf4;
+  --ok-border: #bbf7d0;
+  --ok-ink: #15803d;
+  --warn-bg: #fefce8;
+  --warn-border: #fde68a;
+  --warn-ink: #a16207;
+  --err-bg: #fef2f2;
+  --err-border: #fecaca;
+  --err-ink: #b91c1c;
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* Strict 8px spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 48px;
+
+  /* Elevation & radii */
   --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius: 16px;
   --radius-pill: 999px;
+
+  --shadow-xs: 0 1px 2px rgba(24, 24, 27, 0.04);
+  --shadow-sm: 0 1px 3px rgba(24, 24, 27, 0.05), 0 6px 16px -4px rgba(24, 24, 27, 0.04);
+  --shadow-lg: 0 18px 40px -8px rgba(24, 24, 27, 0.16), 0 4px 12px -2px rgba(24, 24, 27, 0.06);
+
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
   --spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -51,22 +79,38 @@ html {
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   font-size: 15px;
+  line-height: 1.55;
   color: var(--ink);
   background: var(--bg);
-  background-image:
-    radial-gradient(ellipse 75% 45% at 15% -5%, rgba(15, 118, 110, 0.09) 0%, transparent 60%),
-    radial-gradient(ellipse 65% 40% at 90% 105%, rgba(79, 70, 229, 0.07) 0%, transparent 55%);
-  line-height: 1.55;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+  color: var(--ink);
 }
 
 code,
 pre {
-  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.84em;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
 }
 
 .hidden {
@@ -79,12 +123,12 @@ pre {
 }
 
 #aidmesh-root {
-  max-width: 1260px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 1rem 1.25rem 2.75rem;
+  padding: var(--space-3) var(--space-3) var(--space-6);
 }
 
-/* ── Keyframes ──────────────────────────────────────────────────── */
+/* ── Motion Keyframes ───────────────────────────────────────────── */
 @keyframes spin {
   to {
     transform: rotate(360deg);
