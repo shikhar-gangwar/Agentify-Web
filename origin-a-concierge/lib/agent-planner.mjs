@@ -30,6 +30,8 @@ const NON_NAME_FIRST_WORDS = new Set([
   'very', 'so', 'just', 'also', 'only', 'still', 'totally', 'single', 'married', 'elderly',
   'diabetic', 'deaf', 'blind', 'veteran', 'unemployed', 'stranded', 'displaced', 'hungry',
   'cold', 'bilingual', 'wheelchair', 'family', 'pregnant', 'worried', 'scared', 'lost',
+  'english', 'spanish', 'espanol', 'español', 'mandarin', 'vietnamese', 'somali', 'polish',
+  'inglés', 'ingles', 'portland', 'salem', 'seattle', 'new', 'austin', 'chicago', 'pdx', 'nyc',
 ]);
 
 function hasTerm(text, pattern) {
