@@ -301,101 +301,109 @@ pre {
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 0.73rem;
-  font-weight: 800;
-  padding: 0.25rem 0.58rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  min-height: 26px;
   border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: background 0.18s var(--ease), color 0.18s var(--ease), transform 0.15s var(--ease);
+  transition: background 0.16s var(--ease), color 0.16s var(--ease);
 }
 
 .lang-btn.active {
-  background: var(--primary);
-  color: #ffffff;
-  box-shadow: var(--shadow-sm);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-xs);
 }
 
 /* ── Pills & Buttons ────────────────────────────────────────────── */
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.28rem;
-  padding: 0.22rem 0.65rem;
+  gap: 5px;
+  padding: 3px 10px;
   border-radius: var(--radius-pill);
-  font-size: 0.73rem;
-  font-weight: 700;
+  font-size: 0.72rem;
+  font-weight: 600;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid transparent;
 }
 
-.pill-privacy {
-  background: var(--lock-bg);
-  color: var(--lock-ink);
-}
-
+.pill-privacy,
 .pill-locked {
-  background: var(--lock-bg);
-  color: var(--lock-ink);
+  background: var(--vault-bg);
+  color: var(--vault-ink);
+  border-color: var(--vault-border);
 }
 
 .pill-mode {
-  background: #e0f2fe;
-  color: #075985;
+  background: var(--surface-alt);
+  color: var(--ink-soft);
+  border-color: var(--border-light);
 }
 
 .pill-byok {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--primary-tint);
+  color: var(--primary-hover);
+  border-color: var(--primary-border);
 }
 
 .pill-info {
-  background: #e0f2fe;
-  color: #0369a1;
+  background: var(--surface-alt);
+  color: var(--ink-soft);
+  border-color: var(--border-light);
 }
 
 .pill-clinic {
-  background: var(--primary-light);
-  color: #115e59;
+  background: var(--primary-tint);
+  color: var(--primary-hover);
+  border-color: var(--primary-border);
 }
 
 .pill-shelter {
-  background: var(--shelter-light);
-  color: #3730a3;
+  background: var(--surface-alt);
+  color: var(--ink);
+  border-color: var(--border);
 }
 
 .pill-ok {
   background: var(--ok-bg);
   color: var(--ok-ink);
+  border-color: var(--ok-border);
 }
 
 .pill-warn {
   background: var(--warn-bg);
   color: var(--warn-ink);
+  border-color: var(--warn-border);
 }
 
 .pill-muted {
-  background: var(--surface-alt);
+  background: var(--surface-subtle);
   color: var(--muted);
-  border: 1px solid var(--border-light);
+  border-color: var(--border-light);
 }
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
+  gap: 6px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  padding: 0.56rem 0.95rem;
-  font-size: 0.86rem;
+  padding: 8px 14px;
+  min-height: 36px;
+  font-size: 0.84rem;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  transition: background 0.18s var(--ease), border-color 0.18s var(--ease), box-shadow 0.18s var(--ease), transform 0.14s var(--ease);
+  transition: background 0.16s var(--ease), border-color 0.16s var(--ease), box-shadow 0.16s var(--ease), transform 0.12s var(--spring);
   user-select: none;
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.975);
+  transform: scale(0.985);
 }
 
 .btn:focus-visible,
@@ -404,7 +412,7 @@ select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible,
 button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -414,40 +422,41 @@ button:focus-visible {
 }
 
 .btn-sm {
-  padding: 0.32rem 0.66rem;
+  padding: 6px 12px;
+  min-height: 30px;
   font-size: 0.77rem;
 }
 
 .btn-xs {
-  padding: 0.18rem 0.5rem;
+  padding: 4px 10px;
+  min-height: 26px;
   font-size: 0.72rem;
 }
 
 .btn-primary {
   background: var(--primary);
   color: #ffffff;
-  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.22);
+  box-shadow: var(--shadow-xs);
 }
 
 .btn-primary:hover:not(:disabled) {
   background: var(--primary-hover);
-  box-shadow: 0 6px 18px rgba(15, 118, 110, 0.25);
-  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
 }
 
 .btn-secondary {
   background: var(--surface-alt);
-  color: var(--ink-soft);
+  color: var(--ink);
   border-color: var(--border);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #e2e8f0;
+  background: #e4e4e7;
 }
 
 .btn-ghost {
-  background: transparent;
-  color: var(--muted);
+  background: var(--surface);
+  color: var(--ink-soft);
   border-color: var(--border-light);
 }
 
@@ -459,30 +468,36 @@ button:focus-visible {
 
 .btn-link {
   background: transparent;
-  color: var(--accent);
-  padding: 0.15rem 0.35rem;
+  color: var(--primary);
+  padding: 4px 8px;
+  min-height: 28px;
+}
+
+.btn-link:hover {
+  text-decoration: underline;
 }
 
 .btn-chip {
-  background: var(--surface-alt);
+  background: var(--surface);
   color: var(--ink-soft);
   border-color: var(--border-light);
-  padding: 0.28rem 0.72rem;
+  padding: 5px 12px;
+  min-height: 28px;
   font-size: 0.76rem;
   border-radius: var(--radius-pill);
 }
 
 .btn-chip:hover {
-  background: var(--primary-soft);
-  border-color: #99f6e4;
+  background: var(--primary-tint);
+  border-color: var(--primary-border);
   color: var(--primary-hover);
-  transform: translateY(-1px);
 }
 
 .btn-block {
   width: 100%;
-  padding: 0.85rem 1rem;
-  font-size: 0.94rem;
+  padding: 12px var(--space-3);
+  min-height: 44px;
+  font-size: 0.92rem;
   border-radius: 10px;
   position: relative;
   overflow: hidden;
@@ -497,9 +512,9 @@ button:focus-visible {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 20px;
-  height: 20px;
-  border: 2.5px solid rgba(255, 255, 255, 0.35);
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
   border-top-color: #ffffff;
   border-radius: 50%;
   animation: spin 0.65s linear infinite;
@@ -508,116 +523,116 @@ button:focus-visible {
 .copy-done {
   background: var(--ok-bg) !important;
   color: var(--ok-ink) !important;
-  border-color: #86efac !important;
+  border-color: var(--ok-border) !important;
 }
 
-/* ── Collapsible Peer Discovery Drawer & BYOK Drawer ────────────── */
+/* ── Collapsible Peer & AI Drawers ──────────────────────────────── */
 .drawer-panel {
-  margin-top: 0.8rem;
+  margin-top: var(--space-2);
   background: var(--surface);
   border: 1px solid var(--border-light);
   border-radius: var(--radius);
-  padding: 0.95rem 1.2rem;
-  box-shadow: var(--shadow);
-  animation: slideDown 0.24s var(--spring) both;
+  padding: var(--space-3);
+  box-shadow: var(--shadow-sm);
+  animation: slideDown 0.22s var(--spring) both;
 }
 
 .drawer-byok {
-  background: linear-gradient(135deg, #fffbeb 0%, #fefce8 100%);
-  border-color: #fcd34d;
+  background: var(--surface);
+  border-color: var(--border);
 }
 
 .drawer-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 1rem;
+  gap: var(--space-3);
 }
 
 .drawer-head h2 {
-  font-size: 0.98rem;
-  font-weight: 800;
-  color: var(--ink);
+  font-size: 0.96rem;
+  font-weight: 700;
 }
 
 .drawer-head p {
   font-size: 0.8rem;
   color: var(--muted);
-  margin-top: 0.2rem;
+  margin-top: 2px;
 }
 
 .drawer-form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-  gap: 0.7rem;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-2);
   align-items: end;
-  margin-top: 0.75rem;
+  margin-top: var(--space-3);
 }
 
 .drawer-actions {
   display: flex;
-  gap: 0.45rem;
+  gap: var(--space-2);
   flex-wrap: wrap;
   align-items: center;
-  margin-top: 0.65rem;
+  margin-top: var(--space-2);
 }
 
 .model-presets {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-top: 0.55rem;
+  gap: 6px;
+  margin-top: var(--space-2);
   align-items: center;
 }
 
 .peer-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 0.55rem;
-  margin-top: 0.65rem;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 
 .peer-chip {
   display: flex;
   flex-direction: column;
-  gap: 0.14rem;
-  padding: 0.55rem 0.8rem;
+  gap: 2px;
+  padding: 10px 12px;
   border-radius: var(--radius-sm);
-  background: var(--surface-alt);
+  background: var(--surface-subtle);
   border: 1px solid var(--border-light);
   font-size: 0.8rem;
-  transition: border-color 0.2s var(--ease), transform 0.2s var(--ease);
+  transition: border-color 0.16s var(--ease);
 }
 
 .peer-chip:hover {
-  transform: translateY(-1px);
-  border-color: var(--primary);
+  border-color: var(--border);
 }
 
 .peer-chip-top {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 6px;
 }
 
 .peer-chip-url {
-  color: var(--accent);
-  font-family: ui-monospace, monospace;
+  color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 0.72rem;
 }
 
 .latency-badge {
-  font-weight: 700;
-  color: var(--primary);
-  background: var(--primary-light);
-  padding: 0.1rem 0.45rem;
-  border-radius: 999px;
-  font-size: 0.71rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary-hover);
+  background: var(--primary-tint);
+  border: 1px solid var(--primary-border);
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   display: inline-block;
   flex-shrink: 0;
@@ -625,21 +640,21 @@ button:focus-visible {
 
 .dot-on {
   background: #16a34a;
-  animation: pulseGreen 2.4s ease infinite;
+  animation: pulseStatus 2.8s ease infinite;
 }
 
 .dot-off {
   background: #dc2626;
 }
 
-/* ── Main Layout ────────────────────────────────────────────────── */
+/* ── Main Asymmetric Workspace ──────────────────────────────────── */
 .workspace-grid {
-  margin-top: 0.95rem;
+  margin-top: var(--space-3);
   display: grid;
-  grid-template-columns: 400px minmax(0, 1fr);
-  gap: 1.05rem;
+  grid-template-columns: 384px minmax(0, 1fr);
+  gap: var(--space-3);
   align-items: start;
-  animation: slideUp 0.42s var(--spring) 0.06s both;
+  animation: slideUp 0.36s var(--spring) 0.04s both;
 }
 
 .panel {
