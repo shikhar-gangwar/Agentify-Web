@@ -208,6 +208,14 @@ describe('Cross-origin action-bridge.html execution suite', () => {
     });
     assert.strictEqual(nycReply.msg.result.matches[0].city, 'New York');
 
+    const [stateSuffixReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-b-state',
+      action: 'lookup_clinics',
+      payload: { city: 'Portland OR', uninsured: true },
+    });
+    assert.strictEqual(stateSuffixReply.msg.result.matches.length, 2);
+
     const [salemReply] = await bridge.dispatch({
       type: 'nsdeploy-actions-v1',
       requestId: 'req-b-3',
@@ -262,7 +270,7 @@ describe('Cross-origin action-bridge.html execution suite', () => {
       type: 'nsdeploy-actions-v1',
       requestId: 'req-c-2',
       action: 'lookup_shelters',
-      payload: { city: 'Salem' },
+      payload: { city: 'Salem OR' },
     });
     assert.strictEqual(salemOpenReply.msg.result.matches.length, 1);
     assert.strictEqual(salemOpenReply.msg.result.matches[0].name, 'Cascadia Warm Refuge');
