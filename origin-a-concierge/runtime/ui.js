@@ -336,20 +336,20 @@ export function renderMatches(matches = [], { containerId = 'match-list', lang =
         bedBarHtml = `
           <div class="bed-meter" aria-label="${escapeHTML(m.beds_available)} of ${escapeHTML(m.beds_total)} beds open">
             <div class="bed-meter-track"><div class="bed-meter-fill" style="width:${pct}%"></div></div>
-            <span class="bed-meter-text">🛏️ <strong>${escapeHTML(m.beds_available)}</strong> / ${escapeHTML(m.beds_total)} ${escapeHTML(t(lang, 'bedsOpenText'))}</span>
+            <span class="bed-meter-text">${icon('bed', { size: 14 })} <strong>${escapeHTML(m.beds_available)}</strong> / ${escapeHTML(m.beds_total)} ${escapeHTML(t(lang, 'bedsOpenText'))}</span>
           </div>`;
       }
 
       const servicesChip = kind === 'clinic'
-        ? `<span class="meta-chip">🩺 ${escapeHTML((m.services || []).join(' · ') || 'Primary Care')}</span>`
+        ? `<span class="meta-chip">${icon('clinic', { size: 13 })} ${escapeHTML((m.services || []).join(' · ') || 'Primary Care')}</span>`
         : '';
 
       const langChip = Array.isArray(m.languages) && m.languages.length > 0
-        ? `<span class="meta-chip">🗣️ ${escapeHTML(m.languages.join(', '))}</span>`
+        ? `<span class="meta-chip">${icon('language', { size: 13 })} ${escapeHTML(m.languages.join(', '))}</span>`
         : '';
 
       const adaChip = m.ada_accessible
-        ? `<span class="meta-chip">♿ ${escapeHTML(t(lang, 'adaBadge'))}</span>`
+        ? `<span class="meta-chip">${icon('accessibility', { size: 13 })} ${escapeHTML(t(lang, 'adaBadge'))}</span>`
         : '';
 
       const phoneHref = m.contact ? `tel:${String(m.contact).replace(/[^\d+]/g, '')}` : '';
@@ -371,18 +371,18 @@ export function renderMatches(matches = [], { containerId = 'match-list', lang =
           ${bedBarHtml}
           <div class="match-meta">
             ${servicesChip}
-            <span class="meta-chip">🕒 ${escapeHTML(m.hours || 'Call for hours')}</span>
+            <span class="meta-chip">${icon('clock', { size: 13 })} ${escapeHTML(m.hours || 'Call for hours')}</span>
             ${langChip}
             ${adaChip}
           </div>
           <div class="match-footer-rows">
             <div class="match-address-row">
-              <span class="match-address">📍 ${escapeHTML(fullAddr)}</span>
-              ${fullAddr ? `<button type="button" class="btn btn-ghost btn-xs copy-addr-btn" data-copy="${escapeHTML(fullAddr)}">${escapeHTML(t(lang, 'copyAddrBtn'))}</button>` : ''}
+              <span class="match-address">${icon('mapPin', { size: 14 })} ${escapeHTML(fullAddr)}</span>
+              ${fullAddr ? `<button type="button" class="btn btn-ghost btn-xs copy-addr-btn" data-copy="${escapeHTML(fullAddr)}">${icon('copy', { size: 12 })} ${escapeHTML(t(lang, 'copyAddrBtn'))}</button>` : ''}
             </div>
-            ${m.transit ? `<p class="match-transit">🚆 ${escapeHTML(m.transit)}</p>` : ''}
-            ${m.contact ? `<p class="match-contact">📞 <a href="${escapeHTML(phoneHref)}">${escapeHTML(m.contact)}</a></p>` : ''}
-            ${m.colocated_shelter ? `<p class="match-hop-note">🛏️ ${lang === 'es' ? 'Refugio cercano (salto B→C)' : 'Co-located Shelter Hop'} (${escapeHTML(m.colocated_shelter.to_origin)}): <strong>${escapeHTML(m.colocated_shelter.name)}</strong> &middot; ${escapeHTML(String(m.colocated_shelter.beds_available))}/${escapeHTML(String(m.colocated_shelter.beds_total))} ${escapeHTML(t(lang, 'bedsOpenText'))}</p>` : ''}
+            ${m.transit ? `<p class="match-transit">${icon('transit', { size: 14 })} ${escapeHTML(m.transit)}</p>` : ''}
+            ${m.contact ? `<p class="match-contact">${icon('phone', { size: 14 })} <a href="${escapeHTML(phoneHref)}">${escapeHTML(m.contact)}</a></p>` : ''}
+            ${m.colocated_shelter ? `<p class="match-hop-note">${icon('bed', { size: 14 })} ${lang === 'es' ? 'Refugio cercano (salto B→C)' : 'Co-located shelter hop'} (${escapeHTML(m.colocated_shelter.to_origin)}): <strong>${escapeHTML(m.colocated_shelter.name)}</strong> &middot; ${escapeHTML(String(m.colocated_shelter.beds_available))}/${escapeHTML(String(m.colocated_shelter.beds_total))} ${escapeHTML(t(lang, 'bedsOpenText'))}</p>` : ''}
           </div>
         </article>`;
     })
@@ -394,12 +394,12 @@ export function renderMatches(matches = [], { containerId = 'match-list', lang =
       if (!value) return;
       try {
         await navigator.clipboard.writeText(value);
-        const orig = btn.textContent;
-        btn.textContent = `✓ ${t(lang, 'copiedText')}`;
+        const origHtml = btn.innerHTML;
+        btn.innerHTML = `${icon('check', { size: 12 })} ${escapeHTML(t(lang, 'copiedText'))}`;
         btn.classList.add('copy-done');
         showToast(`${t(lang, 'copiedText')}: ${value}`, 'ok', 2200);
         setTimeout(() => {
-          btn.textContent = orig;
+          btn.innerHTML = origHtml;
           btn.classList.remove('copy-done');
         }, 1600);
       } catch {
