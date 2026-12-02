@@ -242,8 +242,8 @@ export async function answerFollowupQuestion(question, {
 } = {}) {
   const qText = String(question || '').trim();
   const isEs = lang === 'es';
-  const eligibleClinics = clinics.filter((c) => c.eligible !== false);
-  const eligibleShelters = shelters.filter((s) => s.eligible !== false);
+  const eligibleClinics = clinics.filter((c) => c.eligible !== false).map((c) => ({ ...c, kind: c.kind || 'clinic' }));
+  const eligibleShelters = shelters.filter((s) => s.eligible !== false).map((s) => ({ ...s, kind: s.kind || 'shelter' }));
   const allEligible = [...eligibleClinics, ...eligibleShelters];
 
   const deterministicReply = () => {
@@ -258,9 +258,26 @@ export async function answerFollowupQuestion(question, {
 
     const lower = qText.toLowerCase();
 
+    let targetPool = allEligible;
+    const asksClinic = /\b(?:clinic|clinics|doctor|medical|clínica|clinica|médico|medico)\b/i.test(lower);
+    const asksShelter = /\b(?:shelter|shelters|bed|beds|refugio|cama|camas)\b/i.test(lower);
+    if (asksClinic && !asksShelter && eligibleClinics.length > 0) {
+      targetPool = eligibleClinics;
+    } else if (asksShelter && !asksClinic && eligibleShelters.length > 0) {
+      targetPool = eligibleShelters;
+    }
+
+    const askedLang = LANGUAGE_PATTERNS.find((lp) => hasTerm(qText, lp.regex.source.replace(/^\\b|\\b$/g, '')));
+    if (askedLang) {
+      const langFiltered = targetPool.filter((m) =>
+        (m.languages || []).some((l) => l.toLowerCase() === askedLang.value.toLowerCase())
+      );
+      if (langFiltered.length > 0) targetPool = langFiltered;
+    }
+
     if (/24\/7|tonight|weekend|saturday|hour|open|noche|hoy|horario|sábado|abierto/.test(lower)) {
-      const alwaysOpen = allEligible.filter((m) => /24\/7|sat|6pm|7pm/i.test(m.hours || ''));
-      const pool = alwaysOpen.length > 0 ? alwaysOpen : allEligible;
+      const alwaysOpen = targetPool.filter((m) => /24\/7|sat|6pm|7pm/i.test(m.hours || ''));
+      const pool = alwaysOpen.length > 0 ? alwaysOpen : targetPool;
       return pool
         .slice(0, 3)
         .map((m) => `${m.name}: ${m.hours}${m.walk_in ? ' (walk-ins)' : ''}`)
@@ -268,7 +285,7 @@ export async function answerFollowupQuestion(question, {
     }
 
     if (/walk[- ]?in|sin cita|appointment/.test(lower)) {
-      const walkins = eligibleClinics.filter((c) => c.walk_in);
+      const walkins = targetPool.filter((c) => c.kind === 'clinic' && c.walk_in);
       if (walkins.length > 0) {
         return walkins.map((c) => `${c.name} (${c.hours}, 📞 ${c.contact})`).join(' · ');
       }
@@ -278,14 +295,14 @@ export async function answerFollowupQuestion(question, {
     }
 
     if (/transit|bus|train|rail|metro|subway|transporte|llegar|address|dirección/.test(lower)) {
-      return allEligible
+      return targetPool
         .slice(0, 3)
         .map((m) => `${m.name} — ${m.transit || m.address}`)
         .join(' · ');
     }
 
     if (/ada|wheelchair|ramp|silla|movilidad|accesib/.test(lower)) {
-      const adaMatches = allEligible.filter((m) => m.ada_accessible);
+      const adaMatches = targetPool.filter((m) => m.ada_accessible);
       if (adaMatches.length > 0) {
         return adaMatches.map((m) => `♿ ${m.name} (${m.address})`).join(' · ');
       }
@@ -301,14 +318,13 @@ export async function answerFollowupQuestion(question, {
     }
 
     if (/english|spanish|español|espanol|language|idioma|hablan|mandarin|somali|polish|vietnamese/.test(lower)) {
-      const langSummary = allEligible
+      return targetPool
         .slice(0, 3)
         .map((m) => `${m.name}: ${(m.languages || ['English']).join(', ')}`)
         .join(' · ');
-      return langSummary;
     }
 
-    return allEligible
+    return targetPool
       .slice(0, 3)
       .map((m) => `${m.name} (${m.hours || 'See details'}, 📞 ${m.contact || 'N/A'})`)
       .join(' · ');
