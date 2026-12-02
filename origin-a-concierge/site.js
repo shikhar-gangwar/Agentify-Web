@@ -860,7 +860,7 @@ function renderAgentMeshTab() {
   if (selectedName === 'sly_vault') {
     const sly = getSlyData('private_profile') || {};
     inspectorHtml = `
-      <h3>🔒 sessionStorage sly_data Vault (Strict On-Device Enclave)</h3>
+      <h3>${icon('lock', { size: 15 })} sessionStorage sly_data Vault (Strict On-Device Enclave)</h3>
       <p>Stores visitor contact info, personal notes, and optional Otari BYOK keys. Enforced via <code>sly_data_policy.isolation_level: "strict"</code> — blocked from LLM prompts and peer bridges.</p>
       <span class="pill pill-locked">${Object.keys(sly).length} key(s) held strictly in tab session</span>`;
   } else if (selectedName === 'clinic_peer' || selectedName === 'shelter_peer') {
@@ -876,9 +876,9 @@ function renderAgentMeshTab() {
       ? `<span class="pill pill-info">Multi-hop B→C (max_hop_depth: ${escapeHTML(String(peer?.manifest?.max_hop_depth ?? 1))}) &rarr; ${escapeHTML(new URL(hopTarget).origin)}</span>`
       : '';
     inspectorHtml = `
-      <h3>🌐 ${escapeHTML(peer?.manifest?.brand?.name || selectedName)} (${escapeHTML(peer?.origin || 'peer')})</h3>
+      <h3>${icon('network', { size: 15 })} ${escapeHTML(peer?.manifest?.brand?.name || selectedName)} (${escapeHTML(peer?.origin || 'peer')})</h3>
       <p>${escapeHTML(peer?.manifest?.brand?.description || 'Independent CORS-enabled peer node.')}</p>
-      <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
         <span class="pill ${peer?.online ? 'pill-ok' : 'pill-warn'}">${peer?.online ? 'CORS Online' : 'Offline'}</span>
         <span class="pill pill-info">${escapeHTML(bridgeStatus)}</span>
         ${hopPill}
@@ -886,9 +886,9 @@ function renderAgentMeshTab() {
       </div>`;
   } else if (selectedAgent) {
     inspectorHtml = `
-      <h3>🤖 ${escapeHTML(selectedAgent.name)} <span class="pill pill-info">${escapeHTML(selectedAgent.type)}</span></h3>
+      <h3>${icon('cpu', { size: 15 })} ${escapeHTML(selectedAgent.name)} <span class="pill pill-info">${escapeHTML(selectedAgent.type)}</span></h3>
       <p>${escapeHTML(selectedAgent.instructions || selectedAgent.function)}</p>
-      <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.55rem;">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
         ${(selectedAgent.middleware || []).map((m) => `<span class="pill pill-muted">middleware: ${escapeHTML(m)}</span>`).join('')}
       </div>`;
   } else {
@@ -899,15 +899,15 @@ function renderAgentMeshTab() {
     <div class="mesh-canvas">
       <div class="mesh-nodes-grid">
         <button type="button" class="mesh-node-btn vault-node ${selectedName === 'sly_vault' ? 'selected' : ''}" data-node="sly_vault">
-          <span class="mesh-node-title">🔒 sly_data Vault</span>
+          <span class="mesh-node-title">${icon('lock', { size: 13 })} sly_data Vault</span>
           <span class="mesh-node-sub">sessionStorage only</span>
         </button>
         <button type="button" class="mesh-node-btn ${selectedName === 'intake_coordinator' ? 'selected' : ''}" data-node="intake_coordinator">
-          <span class="mesh-node-title">🧭 intake_coordinator</span>
+          <span class="mesh-node-title">${icon('sliders', { size: 13 })} intake_coordinator</span>
           <span class="mesh-node-sub">front_man &middot; :8001</span>
         </button>
         <button type="button" class="mesh-node-btn ${selectedName === 'privacy_gatekeeper' ? 'selected' : ''}" data-node="privacy_gatekeeper">
-          <span class="mesh-node-title">🛡️ privacy_gatekeeper</span>
+          <span class="mesh-node-title">${icon('shield', { size: 13 })} privacy_gatekeeper</span>
           <span class="mesh-node-sub">filter + SHA-256</span>
         </button>
       </div>
@@ -934,7 +934,7 @@ function renderAgentMeshTab() {
           <span class="mesh-node-sub">${escapeHTML(peerShelter?.origin || ':8003')}</span>
         </button>
         <button type="button" class="mesh-node-btn ${selectedName === 'match_synthesizer' ? 'selected' : ''}" data-node="match_synthesizer">
-          <span class="mesh-node-title">✨ match_synthesizer</span>
+          <span class="mesh-node-title">${icon('sparkles', { size: 13 })} match_synthesizer</span>
           <span class="mesh-node-sub">Zero-Key / Otari</span>
         </button>
       </div>
