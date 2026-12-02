@@ -51,8 +51,9 @@ registerAction('website_parse_intent', {
       model: sessionStorage.getItem('otari_model') || DEFAULT_OTARI_MODEL,
     });
     if (Object.keys(parsed.quarantined).length > 0) {
-      const existing = getSlyData('private_profile') || {};
-      setSlyData('private_profile', { ...existing, ...parsed.quarantined });
+      setSlyData('private_profile', { ...parsed.quarantined });
+    } else {
+      setSlyData('private_profile', {});
     }
     return parsed;
   },
@@ -762,10 +763,10 @@ function syncByokUI() {
   const modeBadge = document.getElementById('mode-badge');
   if (modeBadge) {
     if (key.trim()) {
-      modeBadge.textContent = `🤖 ${t(state.lang, 'modeByok')}`;
+      modeBadge.innerHTML = `${icon('sparkles', { size: 12 })} ${escapeHTML(t(state.lang, 'modeByok'))}`;
       modeBadge.className = 'pill pill-byok';
     } else {
-      modeBadge.textContent = `⚡ ${t(state.lang, 'modeZeroKey')}`;
+      modeBadge.innerHTML = `${icon('bolt', { size: 12 })} ${escapeHTML(t(state.lang, 'modeZeroKey'))}`;
       modeBadge.className = 'pill pill-mode';
     }
   }
@@ -778,11 +779,15 @@ function syncByokUI() {
   if (modelInput && !modelInput.value) modelInput.value = model;
   if (keyInput) {
     keyInput.placeholder = key.trim()
-      ? '•••••• (active in sessionStorage — paste new key to replace)'
+      ? (state.lang === 'es'
+        ? '•••••• (activa en sessionStorage — pega otra clave para reemplazar)'
+        : '•••••• (active in sessionStorage — paste new key to replace)')
       : 'otari_... or sk-...';
   }
   if (statusEl && !statusEl.textContent && key.trim()) {
-    statusEl.textContent = 'Session key active in sessionStorage.';
+    statusEl.textContent = state.lang === 'es'
+      ? 'Clave de sesión activa en sessionStorage.'
+      : 'Session key active in sessionStorage.';
   }
 }
 
@@ -1429,7 +1434,7 @@ function bindEvents() {
     try {
       assertNoSecrets({ city: 'Portland', accidentalKey: 'otari_live_secret_token_999' });
     } catch (err) {
-      const msg = `Blocked simulated leak (${err.name}: ${err.message})`;
+      const msg = `Blocked simulated leak — ${err.name}: ${err.message}`;
       addTrace('Leak Guard PASS', msg, 'ok');
       showToast('Leak Guard blocked secret before egress', 'ok');
     }
