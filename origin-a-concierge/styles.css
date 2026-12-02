@@ -1756,49 +1756,46 @@ textarea:focus {
 
 .tool-table th {
   color: var(--muted);
-  font-weight: 700;
-  text-transform: uppercase;
-  font-size: 0.68rem;
+  font-weight: 600;
+  font-size: 0.72rem;
 }
 
-/* ── Audit Tab & Trace ──────────────────────────────────────────── */
+/* ── Privacy Audit Tab & Trace ──────────────────────────────────── */
 .audit-split {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.7rem;
-  margin-bottom: 0.9rem;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
 .audit-card {
-  padding: 0.75rem 0.85rem;
+  padding: 12px;
   border-radius: var(--radius-sm);
-  background: var(--surface-alt);
+  background: var(--surface-subtle);
   border: 1px solid var(--border-light);
 }
 
 .audit-card.vault {
-  background: #faf5ff;
-  border-color: #ddd6fe;
+  background: var(--vault-bg);
+  border-color: var(--vault-border);
 }
 
 .guardrail-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.6rem 0.8rem;
+  gap: 6px;
+  padding: 10px 12px;
   border-radius: var(--radius-sm);
-  background: var(--surface-alt);
+  background: var(--surface-subtle);
   border: 1px solid var(--border-light);
-  margin-bottom: 0.75rem;
+  margin-bottom: 12px;
 }
 
 .guardrail-label {
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.74rem;
+  font-weight: 700;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   margin-right: auto;
 }
 
@@ -1806,55 +1803,57 @@ textarea:focus {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 0.32rem;
-  max-height: 290px;
+  gap: 6px;
+  max-height: 300px;
   overflow-y: auto;
 }
 
 .trace-item {
   display: grid;
   grid-template-columns: auto auto 1fr;
-  gap: 0.45rem;
+  gap: 8px;
   align-items: baseline;
-  font-size: 0.77rem;
-  padding: 0.4rem 0.62rem;
-  border-radius: 7px;
-  background: var(--surface-alt);
+  font-size: 0.78rem;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-light);
   border-left: 3px solid var(--border);
   animation: slideUp 0.16s var(--ease) both;
 }
 
 .trace-ok {
-  border-left-color: #16a34a;
+  border-left-color: var(--ok-ink);
 }
 
 .trace-warn {
-  border-left-color: #d97706;
-  background: #fffbeb;
+  border-left-color: var(--warn-ink);
+  background: var(--warn-bg);
 }
 
 .trace-error {
-  border-left-color: #dc2626;
-  background: #fef2f2;
+  border-left-color: var(--err-ink);
+  background: var(--err-bg);
 }
 
 .trace-info {
-  border-left-color: #0284c7;
+  border-left-color: var(--primary);
 }
 
 .trace-time {
   color: var(--muted);
-  font-family: ui-monospace, monospace;
-  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.71rem;
 }
 
 .trace-step {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .trace-msg {
-  color: var(--muted);
+  color: var(--ink-soft);
   word-break: break-word;
 }
 
