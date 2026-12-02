@@ -1605,50 +1605,54 @@ textarea:focus {
 
 .mesh-path {
   fill: none;
-  stroke: #94a3b8;
-  stroke-width: 2;
-  stroke-dasharray: 6 6;
+  stroke: #a1a1aa;
+  stroke-width: 1.75;
+  stroke-dasharray: 5 5;
 }
 
 .mesh-path.flowing {
   stroke: var(--primary);
-  stroke-width: 2.5;
-  animation: dashFlow 0.85s linear infinite;
+  stroke-width: 2.25;
+  animation: dashFlow 0.9s linear infinite;
 }
 
 .mesh-path.locked {
-  stroke: var(--lock-ink);
-  stroke-dasharray: 3 4;
+  stroke: var(--vault-ink);
+  stroke-dasharray: 2 4;
+}
+
+.mesh-path.hop-path {
+  stroke: var(--ink-soft);
+}
+
+.mesh-path.hop-path.flowing {
+  stroke: var(--primary);
 }
 
 .mesh-boundary-line {
-  stroke: #ddd6fe;
-  stroke-width: 1.5;
+  stroke: var(--border);
+  stroke-width: 1.25;
   stroke-dasharray: 4 4;
 }
 
 .mesh-boundary-label {
-  fill: #6d28d9;
+  fill: var(--muted);
   font-size: 9.5px;
-  font-weight: 700;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.mesh-path.hop-path {
-  stroke: var(--shelter);
+  font-weight: 600;
+  font-family: var(--font-mono);
 }
 
 .mesh-hop-label {
-  fill: #3730a3;
+  fill: var(--ink-soft);
   font-size: 8.5px;
-  font-weight: 700;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+  font-family: var(--font-mono);
 }
 
 .mesh-nodes-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.55rem;
+  gap: var(--space-2);
 }
 
 .mesh-node-btn {
@@ -1656,51 +1660,46 @@ textarea:focus {
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
-  gap: 0.2rem;
-  padding: 0.65rem 0.75rem;
+  gap: 3px;
+  padding: 10px 12px;
   border-radius: var(--radius-sm);
-  border: 1.5px solid var(--border);
-  background: #ffffff;
+  border: 1px solid var(--border-light);
+  background: var(--surface);
   cursor: pointer;
   font-family: inherit;
-  transition: all 0.18s var(--ease);
+  transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease), transform 0.14s var(--spring);
 }
 
 .mesh-node-btn:hover {
-  border-color: var(--primary);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-sm);
+  border-color: var(--border);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-xs);
 }
 
 .mesh-node-btn.selected {
   border-color: var(--primary);
-  background: var(--primary-soft);
-  box-shadow: 0 0 0 3px var(--primary-glow);
+  background: var(--primary-tint);
+  box-shadow: 0 0 0 2px var(--primary-glow);
 }
 
 .mesh-node-btn.vault-node {
-  border-color: #c4b5fd;
-  background: #faf5ff;
-}
-
-.mesh-node-btn.peer-node {
-  border-color: #99f6e4;
-  background: #f0fdfa;
+  background: var(--vault-bg);
+  border-color: var(--vault-border);
 }
 
 .mesh-node-title {
   font-size: 0.78rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 6px;
 }
 
 .mesh-node-sub {
-  font-size: 0.7rem;
+  font-size: 0.71rem;
   color: var(--muted);
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
 }
 
 .node-inspector {
@@ -1708,23 +1707,26 @@ textarea:focus {
   max-width: 100%;
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
-  background: var(--surface-alt);
-  padding: 0.9rem 1rem;
+  background: var(--surface-subtle);
+  padding: var(--space-3);
   animation: slideUp 0.2s var(--spring) both;
 }
 
 .node-inspector h3 {
-  font-size: 0.92rem;
-  font-weight: 800;
-  color: var(--ink);
-  margin-bottom: 0.25rem;
+  font-size: 0.94rem;
+  font-weight: 700;
+  margin-bottom: 4px;
   word-break: break-word;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .node-inspector p {
-  font-size: 0.81rem;
+  font-size: 0.82rem;
   color: var(--ink-soft);
-  margin-bottom: 0.55rem;
+  margin-bottom: 10px;
 }
 
 .table-scroll {
@@ -1737,14 +1739,14 @@ textarea:focus {
 .tool-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.76rem;
-  margin-top: 0.45rem;
+  font-size: 0.77rem;
+  margin-top: 8px;
 }
 
 .tool-table th,
 .tool-table td {
   text-align: left;
-  padding: 0.35rem 0.5rem;
+  padding: 8px;
   border-bottom: 1px solid var(--border-light);
 }
 
