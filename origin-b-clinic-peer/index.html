@@ -4,70 +4,89 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Free Clinic Eligibility Peer — AidMesh</title>
-  <meta name="theme-color" content="#0d9488" />
+  <meta name="theme-color" content="#0f766e" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="agent-manifest" type="application/json" href="/agent-manifest.json" />
   <style>
-    *, *::before, *::after { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
-      background: radial-gradient(circle at 20% 0%, #ccfbf1 0%, #f0fdfa 45%, #f8fafc 100%);
-      color: #0f172a;
-      margin: 0;
+      font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #fafaf9;
+      color: #18181b;
+      line-height: 1.55;
       min-height: 100vh;
-      padding: 2.5rem 1.25rem;
+      padding: 48px 16px;
+      -webkit-font-smoothing: antialiased;
     }
     main {
-      max-width: 720px;
+      max-width: 680px;
       margin: 0 auto;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(12px);
-      border: 1px solid #99f6e4;
+      background: #ffffff;
+      border: 1px solid #e4e4e7;
       border-radius: 16px;
-      padding: 1.75rem;
-      box-shadow: 0 12px 32px rgba(15, 118, 110, 0.08);
+      padding: 32px;
+      box-shadow: 0 1px 3px rgba(24, 24, 27, 0.05), 0 8px 24px -4px rgba(24, 24, 27, 0.05);
       animation: rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.25rem 0.7rem;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      background: #dcfce7;
-      color: #166534;
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .head-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+    .emblem {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: #f0fdfa; border: 1px solid #99f6e4; color: #0f766e;
+      display: grid; place-items: center; flex-shrink: 0;
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
-    h1 { margin: 0.75rem 0 0.4rem; font-size: 1.45rem; letter-spacing: -0.02em; }
-    p { color: #475569; line-height: 1.6; }
-    code { background: #f1f5f9; padding: 0.15rem 0.4rem; border-radius: 5px; font-size: 0.86em; color: #0f766e; }
-    ul { line-height: 1.85; padding-left: 1.2rem; color: #334155; }
-    a { color: #0369a1; text-decoration: none; font-weight: 600; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums;
+      background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; }
+    h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.025em; }
+    p { color: #52525b; font-size: 0.92rem; margin-top: 10px; }
+    code {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      background: #f4f4f5; padding: 2px 6px; border-radius: 5px; font-size: 0.84em; color: #18181b;
+    }
+    ul {
+      margin-top: 20px; list-style: none; border-top: 1px solid #e4e4e7;
+    }
+    li {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      padding: 10px 0; border-bottom: 1px solid #e4e4e7; font-size: 0.85rem; color: #3f3f46;
+    }
+    a { color: #0f766e; text-decoration: none; font-weight: 600; }
     a:hover { text-decoration: underline; }
-    .badge-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.2rem; }
-    .tag { font-size: 0.75rem; background: #f0fdfa; border: 1px solid #99f6e4; color: #115e59; padding: 0.25rem 0.6rem; border-radius: 8px; font-weight: 600; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+    .tag {
+      font-size: 0.74rem; background: #fafaf9; border: 1px solid #e4e4e7; color: #3f3f46;
+      padding: 4px 10px; border-radius: 999px; font-weight: 600;
+    }
   </style>
 </head>
 <body>
   <main>
     <span class="pill"><span class="dot"></span>Peer Origin B &middot; Port 8002 &middot; Zero-PII Static Peer</span>
-    <h1>🏥 Free Clinic Eligibility Peer</h1>
-    <p>Independent Open Agentic Web node exposing free medical clinic eligibility and sliding-scale care directories to consented AidMesh coordinators over verified <code>postMessage</code> iframe bridges.</p>
+    <div class="head-row">
+      <div class="emblem" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+      </div>
+      <h1>Free Clinic Eligibility Peer</h1>
+    </div>
+    <p>Independent Open Agentic Web node exposing free medical clinic eligibility and sliding-scale care directories to consented AidMesh coordinators over verified <code>postMessage</code> bridges, with single-hop co-located shelter referrals (<code>max_hop_depth: 1</code>).</p>
     <ul>
-      <li>Root Manifest: <a href="/agent-manifest.json"><code>/agent-manifest.json</code></a></li>
-      <li>Well-Known Manifest: <a href="/.well-known/agent-manifest.json"><code>/.well-known/agent-manifest.json</code></a></li>
-      <li>Peer Discovery: <a href="/.well-known/nsdeploy.json"><code>/.well-known/nsdeploy.json</code></a></li>
-      <li>Agent Graph: <a href="/clinic_eligibility.network.json"><code>/clinic_eligibility.network.json</code></a></li>
-      <li>Action Bridge: <code>/bridge/action-bridge.html</code> (<code>nsdeploy-actions-v1</code> &rarr; <code>lookup_clinics</code>)</li>
-      <li>Directory Catalog: <a href="/data/clinics.json"><code>/data/clinics.json</code></a></li>
+      <li><span>Root Manifest</span><a href="/agent-manifest.json"><code>/agent-manifest.json</code></a></li>
+      <li><span>Well-Known Manifest</span><a href="/.well-known/agent-manifest.json"><code>/.well-known/agent-manifest.json</code></a></li>
+      <li><span>Peer Discovery</span><a href="/.well-known/nsdeploy.json"><code>/.well-known/nsdeploy.json</code></a></li>
+      <li><span>Agent Graph</span><a href="/clinic_eligibility.network.json"><code>/clinic_eligibility.network.json</code></a></li>
+      <li><span>Multi-Hop Links</span><a href="/links.json"><code>/links.json</code></a></li>
+      <li><span>Action Bridge</span><code>/bridge/action-bridge.html</code> (<code>lookup_clinics</code>)</li>
+      <li><span>Directory Catalog</span><a href="/data/clinics.json"><code>/data/clinics.json</code></a></li>
     </ul>
     <div class="badge-row">
-      <span class="tag">🔒 sly_data: strict isolation</span>
-      <span class="tag">🛡️ Zero PII retention</span>
-      <span class="tag">🌐 CORS Access-Control-Allow-Origin: *</span>
+      <span class="tag">sly_data: strict isolation</span>
+      <span class="tag">Zero PII retention</span>
+      <span class="tag">CORS: Access-Control-Allow-Origin: *</span>
     </div>
   </main>
 </body>
