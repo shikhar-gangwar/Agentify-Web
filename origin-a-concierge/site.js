@@ -21,6 +21,7 @@ import { assertNoSecrets, filterWithAudit, sha256Digest } from './lib/private-fi
 import { deterministicSynthesize, synthesizeMatches } from './lib/synthesizer.mjs';
 import { answerFollowupQuestion, parseNaturalIntent } from './lib/agent-planner.mjs';
 import { t } from './lib/i18n.mjs';
+import { icon } from './lib/icons.mjs';
 
 const ALLOWLISTED_OUTBOUND_FIELDS = [
   'city',
@@ -162,11 +163,11 @@ const state = {
 };
 
 const PIPELINE_STEPS = [
-  { id: 'intake', icon: '📋', en: 'intake_coordinator · Read sly_data', es: 'intake_coordinator · Leer sly_data' },
-  { id: 'filter', icon: '🔒', en: 'privacy_gatekeeper · Strip & Hash', es: 'privacy_gatekeeper · Filtrar y Hash' },
-  { id: 'consent', icon: '✅', en: 'Consent Gate · User Approval', es: 'Puerta Consentimiento · Aprobación' },
-  { id: 'bridge', icon: '🌐', en: 'Origin B & C · postMessage Bridges', es: 'Origen B y C · Puentes postMessage' },
-  { id: 'synthesize', icon: '🤖', en: 'match_synthesizer · Rank & Guide', es: 'match_synthesizer · Resumir' },
+  { id: 'intake', icon: 'sliders', en: 'intake_coordinator · Read sly_data', es: 'intake_coordinator · Leer sly_data' },
+  { id: 'filter', icon: 'lock', en: 'privacy_gatekeeper · Strip & Hash', es: 'privacy_gatekeeper · Filtrar y Hash' },
+  { id: 'consent', icon: 'check', en: 'Consent Gate · User Approval', es: 'Puerta Consentimiento · Aprobación' },
+  { id: 'bridge', icon: 'network', en: 'Origin B & C · postMessage Bridges', es: 'Origen B y C · Puentes postMessage' },
+  { id: 'synthesize', icon: 'sparkles', en: 'match_synthesizer · Rank & Guide', es: 'match_synthesizer · Resumir' },
 ];
 const pipelineStatus = new Map();
 PIPELINE_STEPS.forEach((s) => pipelineStatus.set(s.id, { status: 'pending', msg: '', timeMs: null }));
@@ -237,7 +238,7 @@ function renderShell() {
   root.innerHTML = `
     <header class="topbar">
       <div class="brand-title-row">
-        <div class="brand-emblem" aria-hidden="true">🛡️</div>
+        <div class="brand-emblem" aria-hidden="true">${icon('shield', { size: 18 })}</div>
         <div>
           <h1>${escapeHTML(t(lang, 'brandTitle'))}</h1>
           <p class="tagline">${escapeHTML(t(lang, 'tagline'))}</p>
@@ -249,14 +250,14 @@ function renderShell() {
           <span class="dot dot-on" id="header-mesh-dot"></span>
           <span id="header-mesh-label">${escapeHTML(t(lang, 'meshPillPrefix'))}</span>
         </button>
-        <span class="pill pill-privacy" id="privacy-badge">🔒 ${escapeHTML(t(lang, 'privacyBadge'))}</span>
-        <span class="pill pill-mode" id="mode-badge">⚡ ${escapeHTML(t(lang, 'modeZeroKey'))}</span>
+        <span class="pill pill-privacy" id="privacy-badge">${icon('lock', { size: 12 })} ${escapeHTML(t(lang, 'privacyBadge'))}</span>
+        <span class="pill pill-mode" id="mode-badge">${icon('bolt', { size: 12 })} ${escapeHTML(t(lang, 'modeZeroKey'))}</span>
         <div class="lang-switch" role="group" aria-label="Language switcher">
           <button type="button" class="lang-btn ${lang === 'en' ? 'active' : ''}" data-lang="en">EN</button>
           <button type="button" class="lang-btn ${lang === 'es' ? 'active' : ''}" data-lang="es">ES</button>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="byok-toggle-btn" aria-expanded="${state.byokDrawerOpen}" aria-controls="byok-drawer">
-          ${escapeHTML(t(lang, 'byokBtn'))}
+          ${icon('sliders', { size: 13 })} ${escapeHTML(t(lang, 'byokBtn'))}
         </button>
       </div>
     </header>
@@ -318,8 +319,8 @@ function renderShell() {
       <section class="panel intake-panel" aria-labelledby="intake-heading">
         <div class="ask-card">
           <div class="ask-eyebrow">
-            <span>✨ ${escapeHTML(t(lang, 'askEyebrow'))}</span>
-            <span class="pill pill-clinic">website_parse_intent</span>
+            <span class="ask-eyebrow-title">${icon('sparkles', { size: 14 })} ${escapeHTML(t(lang, 'askEyebrow'))}</span>
+            <span class="pill pill-muted">${lang === 'es' ? 'Ingreso inteligente' : 'Smart intake'}</span>
           </div>
           <div class="ask-input-wrap">
             <textarea id="ask-prompt-input" class="ask-textarea" rows="2" placeholder="${escapeHTML(t(lang, 'askPlaceholder'))}"></textarea>
@@ -349,21 +350,21 @@ function renderShell() {
               <label class="need-option">
                 <input type="radio" name="needs" value="both" checked />
                 <span class="need-card">
-                  <span class="need-icon" aria-hidden="true">🏥 🏠</span>
+                  <span class="need-icon" aria-hidden="true">${icon('clinic', { size: 16 })}${icon('shelter', { size: 16 })}</span>
                   <span class="need-title">${escapeHTML(t(lang, 'needBoth'))}</span>
                 </span>
               </label>
               <label class="need-option">
                 <input type="radio" name="needs" value="clinic" />
                 <span class="need-card">
-                  <span class="need-icon" aria-hidden="true">🩺</span>
+                  <span class="need-icon" aria-hidden="true">${icon('clinic', { size: 16 })}</span>
                   <span class="need-title">${escapeHTML(t(lang, 'needClinic'))}</span>
                 </span>
               </label>
               <label class="need-option">
                 <input type="radio" name="needs" value="shelter" />
                 <span class="need-card">
-                  <span class="need-icon" aria-hidden="true">🛏️</span>
+                  <span class="need-icon" aria-hidden="true">${icon('bed', { size: 16 })}</span>
                   <span class="need-title">${escapeHTML(t(lang, 'needShelter'))}</span>
                 </span>
               </label>
@@ -417,7 +418,7 @@ function renderShell() {
 
           <details class="private-details" id="private-details-box">
             <summary>
-              <span>🔒 ${escapeHTML(t(lang, 'step3Summary'))}</span>
+              <span class="private-summary-title">${icon('lock', { size: 13 })} ${escapeHTML(t(lang, 'step3Summary'))}</span>
               <span class="pill pill-locked hidden" id="local-count-pill"></span>
             </summary>
             <p class="private-hint">${escapeHTML(t(lang, 'step3Hint'))}</p>
@@ -480,7 +481,7 @@ function renderShell() {
             </div>
             <div class="results-tools">
               <span class="pill pill-muted hidden" id="digest-pill"></span>
-              <button type="button" class="btn btn-ghost btn-sm hidden" id="print-btn">${escapeHTML(t(lang, 'printBtn'))}</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="print-btn">${icon('printer', { size: 13 })} ${escapeHTML(t(lang, 'printBtn'))}</button>
             </div>
           </div>
 
