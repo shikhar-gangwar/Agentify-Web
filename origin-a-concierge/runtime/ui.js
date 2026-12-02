@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { t } from '../lib/i18n.mjs';
+import { icon } from '../lib/icons.mjs';
 
 export function escapeHTML(value) {
   if (value === null || value === undefined) return '';
@@ -25,8 +26,13 @@ export function showToast(message, tone = 'info', durationMs = 3200) {
   if (!stack || !message) return;
   const toast = document.createElement('div');
   toast.className = `toast toast-${tone}`;
-  const icons = { ok: '✓', warn: '⚠', error: '✕', info: '🛡️' };
-  toast.innerHTML = `<span class="toast-icon" aria-hidden="true">${icons[tone] || '🛡️'}</span><span>${escapeHTML(message)}</span>`;
+  const icons = {
+    ok: icon('check', { size: 14 }),
+    warn: icon('warn', { size: 14 }),
+    error: icon('close', { size: 14 }),
+    info: icon('shield', { size: 14 }),
+  };
+  toast.innerHTML = `<span class="toast-icon" aria-hidden="true">${icons[tone] || icons.info}</span><span>${escapeHTML(message)}</span>`;
   stack.appendChild(toast);
   requestAnimationFrame(() => toast.classList.add('toast-visible'));
   setTimeout(() => {
@@ -139,7 +145,7 @@ export function renderConsentModal({
 
     const redactedHtml = redactedFields.length > 0
       ? redactedFields
-          .map((f) => `<span class="pill pill-locked">🔒 ${escapeHTML(f)}</span>`)
+          .map((f) => `<span class="pill pill-locked">${icon('lock', { size: 12 })} ${escapeHTML(f)}</span>`)
           .join(' ')
       : '<span class="muted">—</span>';
 
