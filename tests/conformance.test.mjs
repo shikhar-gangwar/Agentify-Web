@@ -344,6 +344,21 @@ describe('Runtime security, i18n parity & zero-key synthesizer', () => {
     assert.strictEqual(edgeParse.slots.age, undefined);
     assert.strictEqual(edgeParse.slots.family_household, true);
     assert.strictEqual(edgeParse.slots.language, 'Mandarin');
+
+    const langSelfParse = await parseNaturalIntent('I am Spanish in Portland seeking a clinic', { lang: 'en' });
+    assert.strictEqual(langSelfParse.quarantined.name, undefined);
+    assert.strictEqual(langSelfParse.slots.language, 'Spanish');
+    assert.strictEqual(langSelfParse.slots.city, 'Portland');
+
+    const allPdxClinics = readJSON(originPath('origin-b-clinic-peer', 'data', 'clinics.json')).filter((c) => c.city === 'Portland');
+    const filteredQa = await answerFollowupQuestion('Which clinic speaks Spanish and what transit goes there?', {
+      query: { city: 'Portland' },
+      clinics: allPdxClinics,
+      shelters,
+      lang: 'en',
+    });
+    assert.ok(filteredQa.answer.includes('Downtown Free Clinic'));
+    assert.ok(!filteredQa.answer.includes('Eastside Community Health Center'));
   });
 
   it('all three action-bridge.html files expose ping, get_capabilities, and discover_network', () => {
