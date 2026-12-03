@@ -312,10 +312,19 @@ export function renderMatches(matches = [], { containerId = 'match-list', lang =
       <div class="empty-state">
         <strong>${lang === 'es' ? 'No se encontraron servicios coincidentes' : 'No matching services found'}</strong>
         <p>${lang === 'es'
-          ? 'Prueba otra ciudad (Portland, Salem, Seattle, New York, Austin, Chicago) o ajusta los filtros.'
-          : 'Try another city (Portland, Salem, Seattle, New York, Austin, Chicago) or broaden your filters.'}</p>
+          ? 'Prueba otra ciudad (Portland, Salem, Seattle, New York, Austin, Chicago, San Francisco, Los Angeles) o ajusta los filtros.'
+          : 'Try another city (Portland, Salem, Seattle, New York, Austin, Chicago, San Francisco, Los Angeles) or broaden your filters.'}</p>
       </div>`;
     return 0;
+  }
+
+  function safeSourceUrl(rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed : null;
+    } catch {
+      return null;
+    }
   }
 
   target.innerHTML = matches
@@ -354,6 +363,7 @@ export function renderMatches(matches = [], { containerId = 'match-list', lang =
 
       const phoneHref = m.contact ? `tel:${String(m.contact).replace(/[^\d+]/g, '')}` : '';
       const fullAddr = m.address || m.city || '';
+      const sourceUrl = safeSourceUrl(m.verified_source);
 
       return `
         <article class="match-card match-card-${kind}">
@@ -381,8 +391,8 @@ export function renderMatches(matches = [], { containerId = 'match-list', lang =
               ${fullAddr ? `<button type="button" class="btn btn-ghost btn-xs copy-addr-btn" data-copy="${escapeHTML(fullAddr)}">${icon('copy', { size: 12 })} ${escapeHTML(t(lang, 'copyAddrBtn'))}</button>` : ''}
             </div>
             ${m.transit ? `<p class="match-transit">${icon('transit', { size: 14 })} ${escapeHTML(m.transit)}</p>` : ''}
-            ${m.contact ? `<p class="match-contact">${icon('phone', { size: 14 })} <a href="${escapeHTML(phoneHref)}">${escapeHTML(m.contact)}</a></p>` : ''}
-            ${m.colocated_shelter ? `<p class="match-hop-note">${icon('bed', { size: 14 })} ${lang === 'es' ? 'Refugio cercano (salto B→C)' : 'Co-located shelter hop'} (${escapeHTML(m.colocated_shelter.to_origin)}): <strong>${escapeHTML(m.colocated_shelter.name)}</strong> &middot; ${escapeHTML(String(m.colocated_shelter.beds_available))}/${escapeHTML(String(m.colocated_shelter.beds_total))} ${escapeHTML(t(lang, 'bedsOpenText'))}</p>` : ''}
+            ${m.contact ? `<p class="match-contact">${icon('phone', { size: 14 })} <a href="${escapeHTML(phoneHref)}">${escapeHTML(m.contact)}</a>${sourceUrl ? ` &middot; <a href="${escapeHTML(sourceUrl.href)}" target="_blank" rel="noopener">${escapeHTML(sourceUrl.hostname.replace(/^www\./, ''))}</a>` : ''}</p>` : ''}
+            ${m.colocated_shelter ? `<p class="match-hop-note">${icon('bed', { size: 14 })} ${lang === 'es' ? 'Refugio cercano disponible' : 'Nearby partner shelter'}: <strong>${escapeHTML(m.colocated_shelter.name)}</strong> &middot; ${escapeHTML(String(m.colocated_shelter.beds_available))}/${escapeHTML(String(m.colocated_shelter.beds_total))} ${escapeHTML(t(lang, 'bedsOpenText'))}</p>` : ''}
           </div>
         </article>`;
     })

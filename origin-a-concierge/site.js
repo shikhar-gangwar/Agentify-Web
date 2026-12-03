@@ -7,14 +7,21 @@ import {
   _assertAllowedPeer,
   clearSlyData,
   discoverPeers,
+  getRegisteredWebMcpTools,
   getSlyData,
   initRuntime,
   loadAgentArtifacts,
   registerAction,
+  registerWebMcpTools,
   resolvePeerAction,
   setSlyData,
 } from './runtime/engine.js';
-import { buildToolTable, executeActionStep } from './runtime/runner.js';
+import {
+  buildExecutionPlan,
+  buildToolTable,
+  executeActionStep,
+  executeAgentNetwork,
+} from './runtime/runner.js';
 import { invokePeerAction } from './runtime/action-transport.js';
 import { escapeHTML, mountRoot, renderConsentModal, renderMatches, showToast } from './runtime/ui.js';
 import { assertNoSecrets, filterWithAudit, sha256Digest } from './lib/private-filter.mjs';
@@ -35,7 +42,7 @@ const ALLOWLISTED_OUTBOUND_FIELDS = [
 const PRIVATE_SLY_FIELDS = ['name', 'phone', 'email', 'ssn_or_id', 'private_notes'];
 const DEFAULT_OTARI_ENDPOINT = 'https://api.otari.ai/api/v1';
 const DEFAULT_OTARI_MODEL = 'openai:gpt-4o-mini';
-const QUICK_CITIES = ['Portland', 'Salem', 'Seattle', 'New York', 'Austin', 'Chicago'];
+const QUICK_CITIES = ['Portland', 'Salem', 'Seattle', 'New York', 'Austin', 'Chicago', 'San Francisco', 'Los Angeles'];
 
 // ── 1. Initialize Runtime & Register All 5 Declared website_* Actions ───────
 initRuntime({ origin: window.location.origin });
@@ -163,11 +170,11 @@ const state = {
 };
 
 const PIPELINE_STEPS = [
-  { id: 'intake', icon: 'sliders', en: 'intake_coordinator · Read sly_data', es: 'intake_coordinator · Leer sly_data' },
-  { id: 'filter', icon: 'lock', en: 'privacy_gatekeeper · Strip & Hash', es: 'privacy_gatekeeper · Filtrar y Hash' },
-  { id: 'consent', icon: 'check', en: 'Consent Gate · User Approval', es: 'Puerta Consentimiento · Aprobación' },
-  { id: 'bridge', icon: 'network', en: 'Origin B & C · postMessage Bridges', es: 'Origen B y C · Puentes postMessage' },
-  { id: 'synthesize', icon: 'sparkles', en: 'match_synthesizer · Rank & Guide', es: 'match_synthesizer · Resumir' },
+  { id: 'intake', icon: 'sliders', en: 'Save intake to local vault', es: 'Guardar ingreso en bóveda local' },
+  { id: 'filter', icon: 'lock', en: 'Strip PII & compute audit hash', es: 'Limpiar PII y calcular hash' },
+  { id: 'consent', icon: 'check', en: 'Consent Card approval', es: 'Aprobación en tarjeta de permiso' },
+  { id: 'bridge', icon: 'network', en: 'Check clinics & shelter availability', es: 'Consultar clínicas y refugios' },
+  { id: 'synthesize', icon: 'sparkles', en: 'Prepare care summary', es: 'Preparar resumen de ayuda' },
 ];
 const pipelineStatus = new Map();
 PIPELINE_STEPS.forEach((s) => pipelineStatus.set(s.id, { status: 'pending', msg: '', timeMs: null }));
@@ -176,6 +183,8 @@ PIPELINE_STEPS.forEach((s) => pipelineStatus.set(s.id, { status: 'pending', msg:
 window.__AIDMESH_AGENT__ = {
   getRegisteredActions: () => Object.keys(window.registeredActions || {}),
   getToolTable: () => state.toolTable,
+  getNetworkPlan: () => buildExecutionPlan(state.network || { agents: [] }),
+  getWebMcpTools: () => getRegisteredWebMcpTools(),
   getNetworkName: () => state.network?.name || 'aidmesh_concierge',
 };
 
@@ -544,7 +553,7 @@ function renderShell() {
 
     <footer class="footer-bar">
       <span>AidMesh &middot; <a href="https://cognizant-agenticweb.devpost.com/" target="_blank" rel="noopener">Cognizant Open Agentic Web Challenge</a> &middot; <a href="https://github.com/shikhar-gangwar/Agentify-Web" target="_blank" rel="noopener">GitHub</a> &middot; Apache-2.0</span>
-      <span>100% browser-executed &middot; <a href="/agent-manifest.json" target="_blank">agent-manifest.json</a> &middot; <a href="/.well-known/agent-manifest.json" target="_blank">.well-known</a> &middot; <a href="/aidmesh_concierge.network.json" target="_blank">network.json</a></span>
+      <span>100% browser-executed &middot; <a href="/agent-manifest.json" target="_blank">agent-manifest.json</a> &middot; <a href="/.well-known/agent-card.json" target="_blank">agent-card.json</a> &middot; <a href="/aidmesh_concierge.network.json" target="_blank">network.json</a></span>
     </footer>
   `;
 
@@ -885,10 +894,15 @@ function renderAgentMeshTab() {
         <span class="pill pill-privacy">allow_external_leak: false</span>
       </div>`;
   } else if (selectedAgent) {
+    const plan = buildExecutionPlan(state.network || { agents: [] }, state.manifest?.front_man || 'intake_coordinator');
+    const webMcpCount = getRegisteredWebMcpTools().length;
     inspectorHtml = `
       <h3>${icon('cpu', { size: 15 })} ${escapeHTML(selectedAgent.name)} <span class="pill pill-info">${escapeHTML(selectedAgent.type)}</span></h3>
       <p>${escapeHTML(selectedAgent.instructions || selectedAgent.function)}</p>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+        <span class="pill pill-ok">Graph Plan: ${escapeHTML(String(plan.nodes.length))} nodes &rarr; ${escapeHTML(String(plan.peerTools.length))} peer tools</span>
+        <span class="pill pill-info">WebMCP: ${escapeHTML(String(webMcpCount))} tools</span>
+        <span class="pill pill-privacy">A2A: /.well-known/agent-card.json</span>
         ${(selectedAgent.middleware || []).map((m) => `<span class="pill pill-muted">middleware: ${escapeHTML(m)}</span>`).join('')}
       </div>`;
   } else {
@@ -1193,6 +1207,26 @@ async function boot() {
     state.links = artifacts.links;
     state.toolTable = buildToolTable(state.network || { agents: [] });
 
+    const webMcp = registerWebMcpTools({
+      invokeSearch: async (input = {}) => {
+        applySlotsToForm(input);
+        return {
+          status: 'prefilled',
+          message: 'Query loaded into AidMesh intake form; click Review & Find Matches to open Consent Card.',
+          slots: input,
+        };
+      },
+      invokeFollowup: async ({ question = '', lang = state.lang } = {}) =>
+        await executeActionStep('website_answer_followup', { question, lang }),
+      getMeshStatus: () => ({
+        origin: window.location.origin,
+        identity: state.manifest?.name || 'aidmesh_concierge',
+        onlinePeers: state.peers.filter((p) => p.online).length,
+        totalPeers: state.peers.length,
+        sly_data_isolation: 'strict',
+      }),
+    });
+
     state.peers = await discoverPeers(state.manifest, state.links);
     state.discoveryMs = Math.round(performance.now() - t0);
     renderPeerDiscovery();
@@ -1201,7 +1235,7 @@ async function boot() {
     const onlineCount = state.peers.filter((p) => p.online).length;
     addTrace(
       'Discovery + Runner',
-      `Verified ${onlineCount}/${state.peers.length} CORS peers in ${state.discoveryMs}ms; mapped ${state.toolTable.length} Neuro-SAN agents`,
+      `Verified ${onlineCount}/${state.peers.length} CORS peers in ${state.discoveryMs}ms; mapped ${state.toolTable.length} Neuro-SAN agents (${webMcp.registeredCount} WebMCP tools)`,
       onlineCount > 0 ? 'ok' : 'warn'
     );
 
@@ -1509,81 +1543,160 @@ async function handleIntakeSubmit(e) {
   resetPipeline();
 
   try {
-    // Step 1: intake_coordinator reads form into local sly_data
-    const t0_intake = performance.now();
-    setPipelineStep('intake', 'active', 'Saving intake into local sly_data...');
-    const intakeMeta = await executeActionStep('website_read_intake');
-    setPipelineStep(
-      'intake',
-      'done',
-      `${intakeMeta.fieldCount} fields (${intakeMeta.privateFieldCount} private kept local)`,
-      Math.round(performance.now() - t0_intake)
-    );
-    addTrace('sly_data Intake', `Stored ${intakeMeta.fieldCount} field(s) locally (${intakeMeta.privateFieldCount} private)`, 'ok');
-
-    // Step 2: privacy_gatekeeper strips PII, asserts zero secrets, computes SHA-256
-    const t0_filter = performance.now();
-    setPipelineStep('filter', 'active', 'Allowlist filtering + assertNoSecrets + SHA-256...');
-    const { sanitized, redactedKeys, sha256 } = await executeActionStep('website_filter_fields', {
-      allowedFields: ALLOWLISTED_OUTBOUND_FIELDS,
-    });
-    setPipelineStep(
-      'filter',
-      'done',
-      `Redacted [${redactedKeys.join(', ') || 'none'}] · ${sha256.slice(0, 8)}...`,
-      Math.round(performance.now() - t0_filter)
-    );
-    addTrace('private-filter', `Stripped [${redactedKeys.join(', ') || 'none'}]; verified zero secrets; SHA-256 ${sha256.slice(0, 10)}...`, 'ok');
-
-    const needs = sanitized.needs || 'both';
-    const desiredKeys = [];
-    if (needs === 'clinic' || needs === 'both') desiredKeys.push('clinic_peer');
-    if (needs === 'shelter' || needs === 'both') desiredKeys.push('shelter_peer');
-
-    const targets = desiredKeys.map((key) => {
-      const linkUrl = state.links[key];
-      const discovered = state.peers.find((p) => p.key === key);
-      const origin = _assertAllowedPeer(discovered?.origin || linkUrl, state.manifest);
-      const bridgeUrl = discovered?.bridgeUrl || `${origin}/bridge/action-bridge.html`;
-      const fallbackAction = key === 'clinic_peer' ? 'lookup_clinics' : 'lookup_shelters';
-      const action = resolvePeerAction(discovered, [fallbackAction]) || fallbackAction;
-      const label = key === 'clinic_peer'
-        ? (discovered?.manifest?.brand?.name || 'Free Clinic Eligibility Peer')
-        : (discovered?.manifest?.brand?.name || 'Emergency Shelter Availability Peer');
-      const capability = key === 'clinic_peer' ? 'Clinic Eligibility' : 'Bed Availability';
-
-      let multiHop = null;
-      if (key === 'clinic_peer') {
-        const hopUrl = discovered?.links?.shelter_peer
-          || discovered?.bridgeNetwork?.linked_peers?.shelter_peer
-          || (discovered?.manifest?.max_hop_depth >= 1 ? state.links?.shelter_peer : null);
-        if (hopUrl) {
-          multiHop = {
-            toOrigin: new URL(hopUrl).origin,
-            action: 'lookup_shelters',
-            maxHopDepth: discovered?.manifest?.max_hop_depth ?? 1,
-            allowedFields: discovered?.bridgeCapabilities?.hop_allowed_fields || ['city', 'ada_required', 'language'],
-          };
-        }
-      }
-      return { key, label, origin, bridgeUrl, action, capability, multiHop };
-    });
-
-    // Step 3: User Consent Card
-    setPipelineStep('consent', 'active', 'Awaiting user approval...');
-    const consent = await renderConsentModal({
+    const graphResult = await executeAgentNetwork(state.network || { agents: [] }, {
+      frontMan: state.manifest?.front_man || 'intake_coordinator',
       lang: state.lang,
-      targets,
-      sanitizedPayload: sanitized,
-      redactedFields: redactedKeys,
-      sha256,
-      requiredFields: ['city', 'needs'],
-      onRecomputeDigest: sha256Digest,
+      allowedFields: ALLOWLISTED_OUTBOUND_FIELDS,
+      onStep: (stage, status, message, timeMs) => {
+        setPipelineStep(stage, status, message, timeMs);
+        if (stage === 'intake' && status === 'done') {
+          addTrace('sly_data Intake', message, 'ok');
+        } else if (stage === 'filter' && status === 'done') {
+          addTrace('private-filter', message, 'ok');
+        } else if (stage === 'consent' && status === 'error') {
+          addTrace('Consent Denied', 'Cancelled at Consent Card — zero bytes crossed origin boundaries', 'warn');
+        }
+      },
+      selectTargets: ({ sanitized }) => {
+        const needs = sanitized.needs || 'both';
+        const desiredKeys = [];
+        if (needs === 'clinic' || needs === 'both') desiredKeys.push('clinic_peer');
+        if (needs === 'shelter' || needs === 'both') desiredKeys.push('shelter_peer');
+
+        return desiredKeys.map((key) => {
+          const linkUrl = state.links[key];
+          const discovered = state.peers.find((p) => p.key === key);
+          const origin = _assertAllowedPeer(discovered?.origin || linkUrl, state.manifest);
+          const bridgeUrl = discovered?.bridgeUrl || `${origin}/bridge/action-bridge.html`;
+          const fallbackAction = key === 'clinic_peer' ? 'lookup_clinics' : 'lookup_shelters';
+          const action = resolvePeerAction(discovered, [fallbackAction]) || fallbackAction;
+          const label = key === 'clinic_peer'
+            ? (discovered?.manifest?.brand?.name || 'Free Clinic Eligibility Peer')
+            : (discovered?.manifest?.brand?.name || 'Emergency Shelter Availability Peer');
+          const capability = key === 'clinic_peer' ? 'Clinic Eligibility' : 'Bed Availability';
+
+          let multiHop = null;
+          if (key === 'clinic_peer') {
+            const hopUrl = discovered?.links?.shelter_peer
+              || discovered?.bridgeNetwork?.linked_peers?.shelter_peer
+              || (discovered?.manifest?.max_hop_depth >= 1 ? state.links?.shelter_peer : null);
+            if (hopUrl) {
+              multiHop = {
+                toOrigin: new URL(hopUrl).origin,
+                action: 'lookup_shelters',
+                maxHopDepth: discovered?.manifest?.max_hop_depth ?? 1,
+                allowedFields: discovered?.bridgeCapabilities?.hop_allowed_fields || ['city', 'ada_required', 'language'],
+              };
+            }
+          }
+          return { key, label, origin, bridgeUrl, action, capability, multiHop };
+        });
+      },
+      onConsent: async ({ targets, sanitized, redactedKeys, sha256 }) =>
+        await renderConsentModal({
+          lang: state.lang,
+          targets,
+          sanitizedPayload: sanitized,
+          redactedFields: redactedKeys,
+          sha256,
+          requiredFields: ['city', 'needs'],
+          onRecomputeDigest: sha256Digest,
+        }),
+      assertSanitized: assertNoSecrets,
+      recomputeDigest: sha256Digest,
+      onPeerQuery: async ({ targets, approvedPayload }) => {
+        document.getElementById('match-list').innerHTML = `
+          <div class="loading-state">
+            <div class="spinner" aria-hidden="true"></div>
+            <span>${state.lang === 'es' ? 'Consultando clínicas y refugios cercanos...' : 'Checking independent clinics and shelters...'}</span>
+          </div>`;
+
+        const peerOutcomes = await Promise.allSettled(
+          targets.map(async (target) => {
+            const res = await invokePeerAction({
+              bridgeUrl: target.bridgeUrl,
+              peerOrigin: target.origin,
+              action: target.action,
+              payload: approvedPayload,
+            });
+            addTrace(
+              `Bridge ${target.origin}`,
+              `${target.action} returned ${res?.matches?.length ?? 0} match(es) in ${res?.duration_ms ?? '?'}ms`,
+              'ok'
+            );
+            return { target, res };
+          })
+        );
+
+        const clinics = [];
+        const shelters = [];
+        const peerErrors = [];
+        let hopInfo = null;
+
+        for (const outcome of peerOutcomes) {
+          if (outcome.status === 'fulfilled') {
+            const { target, res } = outcome.value;
+            const rows = Array.isArray(res?.matches) ? res.matches : [];
+            if (target.key === 'clinic_peer') {
+              clinics.push(...rows);
+              if (res?.colocated_shelter_hop) {
+                hopInfo = res.colocated_shelter_hop;
+                if (res.colocated_shelter_hop.performed) {
+                  const hop = res.colocated_shelter_hop;
+                  addTrace(
+                    'Multi-Hop B→C',
+                    `${hop.from_origin} → ${hop.to_origin} (depth ${hop.hop_depth}/${hop.max_hop_depth}, fields: [${(hop.forwarded_fields || []).join(', ')}]) found ${hop.shelters_found?.length ?? 0} co-located shelter(s)`,
+                    'ok'
+                  );
+                }
+              }
+            }
+            if (target.key === 'shelter_peer') shelters.push(...rows);
+          } else {
+            peerErrors.push(outcome.reason?.message || 'Peer bridge timeout');
+            addTrace('Bridge Error', outcome.reason?.message || 'Peer bridge timeout', 'error');
+          }
+        }
+
+        if (peerErrors.length > 0 && clinics.length === 0 && shelters.length === 0) {
+          setPipelineStep('bridge', 'error', peerErrors[0]);
+          throw new Error(`Peer origins unreachable (${peerErrors.join('; ')}). Start python scripts/dev-cors-server.py.`);
+        }
+        if (peerErrors.length > 0) {
+          showError(`Partial availability returned (${peerErrors.join('; ')}).`);
+        }
+
+        const totalCombined = clinics.length + shelters.length;
+        document.getElementById('tab-match-count').textContent = String(totalCombined);
+        document.getElementById('result-filter-bar')?.classList.toggle('hidden', totalCombined === 0);
+        return { clinics, shelters, hopInfo, peerErrors };
+      },
+      onSynthesize: async ({ query, clinics, shelters, combinedMatches }) => {
+        const activeModel = sessionStorage.getItem('otari_model') || DEFAULT_OTARI_MODEL;
+        const synth = await synthesizeMatches({
+          query,
+          clinics,
+          shelters,
+          lang: state.lang,
+          apiKey: sessionStorage.getItem('otari_key') || '',
+          endpoint: sessionStorage.getItem('otari_endpoint') || DEFAULT_OTARI_ENDPOINT,
+          model: activeModel,
+          onToken: (_text, lines) => {
+            if (!Array.isArray(lines) || lines.length === 0) return;
+            renderSynthesis({
+              mode: 'byok',
+              model: activeModel,
+              headline: `${combinedMatches.length} Match(es) · AI Concierge Brief`,
+              highlights: lines,
+            });
+          },
+        });
+        renderSynthesis(synth);
+        return synth;
+      },
     });
 
-    if (!consent.approved) {
-      setPipelineStep('consent', 'error', 'Cancelled — zero bytes left browser');
-      addTrace('Consent Denied', 'Cancelled at Consent Card — zero bytes crossed origin boundaries', 'warn');
+    if (graphResult.status === 'cancelled') {
       resultsSub.textContent = state.lang === 'es'
         ? 'Búsqueda cancelada — ningún dato salió del navegador.'
         : 'Search cancelled — zero bytes left your browser.';
@@ -1591,132 +1704,32 @@ async function handleIntakeSubmit(e) {
       return;
     }
 
-    assertNoSecrets(consent.approvedPayload);
-    const activeDigest = consent.sha256 || (await sha256Digest(consent.approvedPayload));
-    state.lastOutboundPayload = consent.approvedPayload;
-    state.lastDigest = activeDigest;
-    setPipelineStep('consent', 'done', 'Approved cleanly');
+    state.lastOutboundPayload = graphResult.approvedPayload;
+    state.lastDigest = graphResult.digest;
+    state.lastHopInfo = graphResult.hopInfo;
+    state.lastClinics = graphResult.clinics;
+    state.lastShelters = graphResult.shelters;
+    state.lastBridgeMs = graphResult.bridgeMs;
+    state.lastSynthesis = graphResult.synthesis;
 
-    // Step 4: Concurrent cross-origin postMessage queries
-    setPipelineStep('bridge', 'active', `Querying ${targets.length} CORS bridge(s)...`);
-    document.getElementById('match-list').innerHTML = `
-      <div class="loading-state">
-        <div class="spinner" aria-hidden="true"></div>
-        <span>${state.lang === 'es' ? 'Consultando puentes peer seguros...' : 'Querying consented peer bridges...'}</span>
-      </div>`;
-
-    const tBridge = performance.now();
-    const peerOutcomes = await Promise.allSettled(
-      targets.map(async (target) => {
-        const res = await invokePeerAction({
-          bridgeUrl: target.bridgeUrl,
-          peerOrigin: target.origin,
-          action: target.action,
-          payload: consent.approvedPayload,
-        });
-        addTrace(
-          `Bridge ${target.origin}`,
-          `${target.action} returned ${res?.matches?.length ?? 0} match(es) in ${res?.duration_ms ?? '?'}ms`,
-          'ok'
-        );
-        return { target, res };
-      })
+    const totalMatches = graphResult.clinics.length + graphResult.shelters.length;
+    addTrace(
+      'Synthesis',
+      `${totalMatches} matches rendered via ${graphResult.plan.nodes.length}-node Neuro-SAN graph (${graphResult.synthesis?.mode || 'zero-key'}, bridges ${graphResult.bridgeMs}ms)`,
+      'ok'
     );
-    const totalBridgeMs = Math.round(performance.now() - tBridge);
-
-    const clinics = [];
-    const shelters = [];
-    const peerErrors = [];
-    state.lastHopInfo = null;
-
-    for (const outcome of peerOutcomes) {
-      if (outcome.status === 'fulfilled') {
-        const { target, res } = outcome.value;
-        const rows = Array.isArray(res?.matches) ? res.matches : [];
-        if (target.key === 'clinic_peer') {
-          clinics.push(...rows);
-          if (res?.colocated_shelter_hop) {
-            state.lastHopInfo = res.colocated_shelter_hop;
-            if (res.colocated_shelter_hop.performed) {
-              const hop = res.colocated_shelter_hop;
-              addTrace(
-                'Multi-Hop B→C',
-                `${hop.from_origin} → ${hop.to_origin} (depth ${hop.hop_depth}/${hop.max_hop_depth}, fields: [${(hop.forwarded_fields || []).join(', ')}]) found ${hop.shelters_found?.length ?? 0} co-located shelter(s)`,
-                'ok'
-              );
-            }
-          }
-        }
-        if (target.key === 'shelter_peer') shelters.push(...rows);
-      } else {
-        peerErrors.push(outcome.reason?.message || 'Peer bridge timeout');
-        addTrace('Bridge Error', outcome.reason?.message || 'Peer bridge timeout', 'error');
-      }
-    }
-
-    if (peerErrors.length > 0 && clinics.length === 0 && shelters.length === 0) {
-      setPipelineStep('bridge', 'error', peerErrors[0]);
-      throw new Error(`Peer origins unreachable (${peerErrors.join('; ')}). Start python scripts/dev-cors-server.py.`);
-    }
-    if (peerErrors.length > 0) {
-      showError(`Partial availability returned (${peerErrors.join('; ')}).`);
-    }
-
-    setPipelineStep('bridge', 'done', `${clinics.length} clinic(s), ${shelters.length} shelter(s)`, totalBridgeMs);
-
-    state.lastClinics = clinics;
-    state.lastShelters = shelters;
-    state.lastBridgeMs = totalBridgeMs;
-    const combinedMatches = [...clinics, ...shelters];
-    document.getElementById('tab-match-count').textContent = String(combinedMatches.length);
-    document.getElementById('result-filter-bar')?.classList.toggle('hidden', combinedMatches.length === 0);
-
-    await executeActionStep('website_render_matches', { matches: combinedMatches, lang: state.lang });
-
-    // Step 5: match_synthesizer summarizes without reading raw sly_data PII
-    const t0_synth = performance.now();
-    setPipelineStep('synthesize', 'active', 'Synthesizing non-PII guidance...');
-    const activeModel = sessionStorage.getItem('otari_model') || DEFAULT_OTARI_MODEL;
-    const synth = await synthesizeMatches({
-      query: consent.approvedPayload,
-      clinics,
-      shelters,
-      lang: state.lang,
-      apiKey: sessionStorage.getItem('otari_key') || '',
-      endpoint: sessionStorage.getItem('otari_endpoint') || DEFAULT_OTARI_ENDPOINT,
-      model: activeModel,
-      onToken: (_text, lines) => {
-        if (!Array.isArray(lines) || lines.length === 0) return;
-        renderSynthesis({
-          mode: 'byok',
-          model: activeModel,
-          headline: `${combinedMatches.length} Match(es) · AI Concierge Brief`,
-          highlights: lines,
-        });
-      },
-    });
-    state.lastSynthesis = synth;
-    renderSynthesis(synth);
-    setPipelineStep(
-      'synthesize',
-      'done',
-      `${synth.mode === 'byok' ? 'Otari AI' : 'Zero-Key'} brief ready`,
-      Math.round(performance.now() - t0_synth)
-    );
-
-    addTrace('Synthesis', `${combinedMatches.length} matches rendered (${synth.mode}, bridges ${totalBridgeMs}ms)`, 'ok');
 
     const digestPill = document.getElementById('digest-pill');
-    digestPill.textContent = `Audit ${activeDigest.slice(0, 8)}...`;
+    digestPill.textContent = `Audit ${graphResult.digest.slice(0, 8)}...`;
     digestPill.classList.remove('hidden');
     document.getElementById('print-btn')?.classList.remove('hidden');
     resultsSub.textContent = state.lang === 'es'
-      ? `${clinics.length} clínica(s) y ${shelters.length} refugio(s) encontrados en ${totalBridgeMs}ms.`
-      : `Found ${clinics.length} clinic(s) and ${shelters.length} shelter(s) across independent origins in ${totalBridgeMs}ms.`;
+      ? `${graphResult.clinics.length} clínica(s) y ${graphResult.shelters.length} refugio(s) encontrados en ${graphResult.bridgeMs}ms.`
+      : `Found ${graphResult.clinics.length} clinic(s) and ${graphResult.shelters.length} shelter(s) across independent origins in ${graphResult.bridgeMs}ms.`;
 
     renderAuditVaultSummary();
     renderAgentMeshTab();
-    showToast(`${combinedMatches.length} verified match(es) loaded in ${totalBridgeMs}ms`, 'ok');
+    showToast(`${totalMatches} verified match(es) loaded in ${graphResult.bridgeMs}ms`, 'ok');
   } catch (err) {
     for (const [stepId, val] of pipelineStatus.entries()) {
       if (val.status === 'active') {

@@ -15,7 +15,7 @@ export function deterministicSynthesize({ query = {}, clinics = [], shelters = [
       const top = eligibleClinics[0];
       highlights.push(`Atención Médica: ${eligibleClinics.length} clínica(s) elegible(s) en ${city}. Principal: ${top.name} (${top.hours}).`);
     } else if (query.needs === 'clinic' || query.needs === 'both') {
-      highlights.push(`Atención Médica: No hubo coincidencias directas en "${city}". Prueba Portland, Salem, Seattle, New York, Austin o Chicago.`);
+      highlights.push(`Atención Médica: No hubo coincidencias directas en "${city}". Prueba Portland, Salem, Seattle, New York, Austin, Chicago, San Francisco o Los Angeles.`);
     }
     if (eligibleShelters.length > 0) {
       const top = eligibleShelters[0];
@@ -24,7 +24,7 @@ export function deterministicSynthesize({ query = {}, clinics = [], shelters = [
       highlights.push(`Refugio: No hay camas abiertas registradas en "${city}" ahora mismo.`);
     }
     if (query.uninsured) {
-      highlights.push('Cobertura: Todas las clínicas listadas aceptan pacientes sin seguro médico.');
+      highlights.push('Cobertura: Todas las clínicas listadas ofrecen tarifa ajustable o gratuita sin seguro médico.');
     }
     return {
       mode: 'zero-key',
@@ -36,14 +36,14 @@ export function deterministicSynthesize({ query = {}, clinics = [], shelters = [
   if (eligibleClinics.length > 0) {
     const topClinic = eligibleClinics[0];
     highlights.push(
-      `Medical Care: ${eligibleClinics.length} eligible free clinic(s) in ${city}. Top option: ${topClinic.name} (${topClinic.hours}; ${(topClinic.services || []).join(', ')}).`
+      `Medical Care: ${eligibleClinics.length} eligible community clinic(s) in ${city}. Top option: ${topClinic.name} (${topClinic.hours}; ${(topClinic.services || []).join(', ')}).`
     );
   } else if (clinics.length > 0) {
     highlights.push(
       `Medical Care: ${clinics.length} clinic(s) listed in ${city}, but age or accessibility filters flagged restrictions—call ahead to confirm.`
     );
   } else if (query.needs === 'clinic' || query.needs === 'both') {
-    highlights.push(`Medical Care: No clinics matched "${city}". Try Portland, Salem, Seattle, New York, Austin, or Chicago.`);
+    highlights.push(`Medical Care: No clinics matched "${city}". Try Portland, Salem, Seattle, New York, Austin, Chicago, San Francisco, or Los Angeles.`);
   }
 
   if (eligibleShelters.length > 0) {
