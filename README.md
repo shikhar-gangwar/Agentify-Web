@@ -8,7 +8,7 @@
 [![Spec: Open Agentic Web v0.2](https://img.shields.io/badge/Open_Agentic_Web-v0.2-0369a1?style=flat-square)](docs/ARCHITECTURE.md)
 [![Runtime: Zero Backend](https://img.shields.io/badge/Backend_Required-Zero-16a34a?style=flat-square)](#architecture--privacy-boundary)
 [![Mode: Zero-Key Ready](https://img.shields.io/badge/API_Key-Zero--Key_Ready_%2B_Otari_BYOK-d97706?style=flat-square)](#optional-ai-reasoning-zero-key--mozilla-otari-byok)
-[![Tests: 75 Passing](https://img.shields.io/badge/Verified_Tests-75%2F75_Passing-15803d?style=flat-square)](#quick-start)
+[![Tests: 81 Passing](https://img.shields.io/badge/Verified_Tests-81%2F81_Passing-15803d?style=flat-square)](#quick-start)
 [![CI: Conformance](https://img.shields.io/badge/CI-GitHub_Actions-2088ff?style=flat-square)](.github/workflows/conformance.yml)
 
 [Quick Start](#quick-start) &middot; [30-Second Judge Tour](#30-second-judge-tour) &middot; [Architecture](#architecture--privacy-boundary) &middot; [Security Model](#privacy--security-model) &middot; [Make It More Agentic](#making-the-project-more-agentic) &middot; [Docs](#documentation--resources)
@@ -35,7 +35,7 @@ People seeking emergency shelter or free medical care should never have to hand 
 No `npm install`, bundlers, Python frameworks, or API keys required (**Node.js 18+** & **Python 3+**).
 
 ```bash
-# 1. Run all 75 unit, conformance, bridge-execution, BYOK & live HTTP latency tests
+# 1. Run all 81 unit, conformance, bridge/MCP-execution, BYOK, WebMCP & live HTTP tests
 node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/bridge-execution.test.mjs tests/runtime-and-byok.test.mjs tests/configure-origins.test.mjs tests/http-and-bridge.test.mjs
 
 # 2. Verify origin URL & bridge allowlist consistency
@@ -87,9 +87,10 @@ Open **[http://localhost:8001/](http://localhost:8001/)** (Concierge UI), **[htt
 
 | Capability | What It Does |
 | :--- | :--- |
-| **Bilingual Reactive UX (`EN` / `ES`)** | Animated segmented tabs (`Matches` &middot; `Agent Mesh (:8001)` &middot; `Privacy Audit`), natural-language parser (`website_parse_intent`), follow-up concierge Q&A (`website_answer_followup`), 6 quick-city chips, live filters, copy-address buttons, and `window.print()` care plan output. |
-| **Dual Discovery & Spec Artifacts** | Every origin publishes `/agent-manifest.json`, synced `/.well-known/agent-manifest.json`, `/.well-known/nsdeploy.json`, `<network>.network.json`, `links.json`, `.nojekyll`, `_headers`, `favicon.svg`, and `bridge/action-bridge.html`. |
-| **Symmetric Inspection Bridges** | `:8001`, `:8002`, and `:8003` bridges expose `ping`, `get_capabilities`, and `discover_network` over `nsdeploy-actions-v1`, while Origin A actively blocks `read_sly_data` and dynamically resolves peer actions via `resolvePeerAction()`. |
+| **Bilingual Reactive UX (`EN` / `ES`)** | Calm primary controls with segmented tabs (`Matches` &middot; `System Map` &middot; `Privacy Audit`), natural-language parser (`website_parse_intent`), follow-up concierge Q&A (`website_answer_followup`), 8 quick-city chips, live filters, copy-address buttons, verified source links, and `window.print()` care plan output. |
+| **Dual Discovery, A2A & WebMCP** | Every origin publishes `/agent-manifest.json`, synced `/.well-known/agent-manifest.json`, `/.well-known/nsdeploy.json`, `/.well-known/agent-card.json` (A2A), `<network>.network.json`, `links.json`, `.nojekyll`, `_headers`, `favicon.svg`, and `bridge/action-bridge.html`; Origin A also registers non-PII **WebMCP** tools (`navigator.modelContext`). |
+| **Graph Runner + MCP / Bridge Actions** | `runner.js` executes `aidmesh_concierge.network.json` declaratively (`buildExecutionPlan()` + `executeAgentNetwork()`), while `:8001`–`:8003` bridges expose `nsdeploy-actions-v1` + **MCP JSON-RPC 2.0** (`tools/list`, `tools/call`) with Origin A strictly blocking `read_sly_data`. |
+| **Verified 8-City Civic Directories** | `data/clinics.json` (13 FQHCs/clinics) and `data/shelters.json` (15 emergency shelters) across 8 US cities follow **OpenReferral HSDS v3** metadata with verified public intake numbers and official source URLs. |
 | **Zero-Key Instant + Streaming Otari BYOK** | Full deterministic matching & synthesis works with **zero API key**; optional **Mozilla Otari** (`https://api.otari.ai/api/v1` with `provider:model` routing, `/models` probe, and SSE token streaming) enhances wording using zero-PII context. |
 | **Sub-50ms Local Serving** | [scripts/dev-cors-server.py](scripts/dev-cors-server.py) runs dual-stack (`127.0.0.1` + `::1`) HTTP/1.1 keep-alive without reverse-DNS delays, paired with `<link rel="modulepreload">` hints in [index.html](origin-a-concierge/index.html). |
 
@@ -192,16 +193,16 @@ sequenceDiagram
 │   └── site.js                           # Orchestrator & 5 website_* action registrations
 ├── origin-b-clinic-peer/                 # Port 8002: Clinic Eligibility Peer
 │   ├── _headers, .nojekyll, favicon.svg, index.html, links.json
-│   ├── agent-manifest.json & .well-known/{agent-manifest.json, nsdeploy.json}
+│   ├── agent-manifest.json & .well-known/{agent-manifest.json, nsdeploy.json, agent-card.json}
 │   ├── clinic_eligibility.network.json   # clinic_lookup_agent Neuro-SAN definition
-│   ├── bridge/action-bridge.html         # lookup_clinics + origin allowlist validation
-│   └── data/clinics.json                 # 7 multi-city free clinic records
+│   ├── bridge/action-bridge.html         # lookup_clinics, B→C depth-1 hop & MCP tools/list
+│   └── data/clinics.json                 # 13 verified 8-city FQHC/clinic records (HSDS v3)
 ├── origin-c-shelter-peer/                # Port 8003: Emergency Shelter Availability Peer
 │   ├── _headers, .nojekyll, favicon.svg, index.html, links.json
-│   ├── agent-manifest.json & .well-known/{agent-manifest.json, nsdeploy.json}
+│   ├── agent-manifest.json & .well-known/{agent-manifest.json, nsdeploy.json, agent-card.json}
 │   ├── shelter_availability.network.json # shelter_lookup_agent Neuro-SAN definition
-│   ├── bridge/action-bridge.html         # lookup_shelters + origin allowlist validation
-│   └── data/shelters.json                # 8 multi-city shelter capacity records
+│   ├── bridge/action-bridge.html         # lookup_shelters, hop guard & MCP tools/list
+│   └── data/shelters.json                # 15 verified 8-city shelter records (HSDS v3)
 ├── packages/private-filter/              # Standalone zero-dependency OSS filter + unit tests
 ├── scripts/
 │   ├── dev-cors-server.py                # Fast dual-stack HTTP/1.1 CORS static server
