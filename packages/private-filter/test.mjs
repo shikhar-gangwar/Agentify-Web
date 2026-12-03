@@ -36,6 +36,10 @@ describe('@aidmesh/private-filter unit suite', () => {
       { header: 'Bearer abcdef123456' },
       { gh: 'ghp_1234567890abcdef' },
       { google: 'AIzaSyDummyKey12345' },
+      { aws: 'AKIAIOSFODNN7EXAMPLE' },
+      { jwt: 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc123def456' },
+      { birth: { dob: 'DOB 04/12/1992' } },
+      { addr: '727 W Burnside St' },
       { nested: [{ note: 'SSN is 123-45-6789' }] },
       { contact: { email: 'user@civic.org' } },
       { nestedPhone: ['Call 503-555-0199'] },
@@ -47,17 +51,19 @@ describe('@aidmesh/private-filter unit suite', () => {
   });
 
   it('allows normal civic-aid query fields including multi-word city names', () => {
-    assert.doesNotThrow(() =>
-      assertNoSecrets({
-        city: 'New York',
-        age: 34,
-        needs: 'both',
-        language: 'Spanish',
-        uninsured: true,
-        family_household: true,
-        ada_required: false,
-      })
-    );
+    for (const city of ['New York', 'San Francisco', 'Los Angeles', 'Portland']) {
+      assert.doesNotThrow(() =>
+        assertNoSecrets({
+          city,
+          age: 34,
+          needs: 'both',
+          language: 'Spanish',
+          uninsured: true,
+          family_household: true,
+          ada_required: false,
+        })
+      );
+    }
   });
 
   it('canonicalize produces identical SHA-256 across key order permutations', async () => {

@@ -61,7 +61,11 @@ const SECRET_RULES = [
   { name: 'otari_api_key', regex: /\botari_[A-Za-z0-9_-]{6,}\b/i },
   { name: 'bearer_token', regex: /\bBearer\s+[A-Za-z0-9._-]{6,}/i },
   { name: 'provider_token', regex: /\b(?:ghp|gho|github_pat|xoxb|xoxp|AIza)[A-Za-z0-9_-]{8,}\b/ },
+  { name: 'aws_access_key', regex: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/ },
+  { name: 'jwt_token', regex: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/ },
   { name: 'ssn', regex: /\b\d{3}-\d{2}-\d{4}\b/ },
+  { name: 'dob', regex: /\b(?:dob|date of birth|born|birth date|fecha de nacimiento)\s*:?\s*(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}[/-]\d{1,2}[/-]\d{1,2}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{2,4})\b/i },
+  { name: 'street_address', regex: /\b\d{1,5}\s+(?:[NSEW]\.?\s+|North\s+|South\s+|East\s+|West\s+)?(?:[A-Za-z0-9'.-]+\s+){1,3}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Ct|Court|Way|Alley|Pl|Place|Pkwy|Parkway|Ter|Terrace|Cir|Circle)\.?\b/i },
   { name: 'email', regex: /[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}/ },
   { name: 'phone', regex: /(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/ },
   { name: 'long_token', regex: /[A-Za-z0-9_-]{32,}/ }
