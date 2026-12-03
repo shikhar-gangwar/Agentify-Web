@@ -12,7 +12,7 @@ const CITY_PATTERNS = [
   { city: 'Austin', regex: /\baustin\b/i },
   { city: 'Chicago', regex: /\b(?:chicago|pilsen|little village|brighton park)\b/i },
   { city: 'San Francisco', regex: /\b(?:san francisco|sf|bay area|tenderloin|richmond district)\b/i },
-  { city: 'Los Angeles', regex: /\b(?:los angeles|skid row|east la)\b/i },
+  { city: 'Los Angeles', regex: /\b(?:los angeles|skid row|east la|l\.a\.)\b|\bin\s+la\b/i, exactRegex: /\bLA\b/ },
 ];
 
 const LANGUAGE_PATTERNS = [
@@ -139,15 +139,17 @@ export function deterministicParseIntent(redactedText = '') {
   const slots = {};
 
   for (const entry of CITY_PATTERNS) {
-    if (entry.regex.test(text)) {
+    if (entry.regex.test(text) || entry.exactRegex?.test(text)) {
       slots.city = entry.city;
       break;
     }
   }
 
+  // Normalize insurance phrases ("sin seguro médico", "medical insurance") before clinic/doctor keyword scan
+  const textForClinic = text.replace(/\b(?:sin\s+seguro\s+m[eé]dico|seguro\s+m[eé]dico|medical\s+insurance|health\s+insurance)\b/gi, 'uninsured');
   const wantsClinic = hasTerm(
-    text,
-    'clinic|clinics|doctor|medical|health|care|dental|medicine|prescription|walk[- ]in|clínica|clinica|médico|medico|salud|consulta'
+    textForClinic,
+    'clinic|clinics|doctor|medical|health|care|dental|medicine|prescription|triage|walk[- ]in|clínica|clinica|médico|medico|salud|consulta'
   );
   const wantsShelter = hasTerm(
     text,
@@ -183,7 +185,7 @@ export function deterministicParseIntent(redactedText = '') {
   if (hasTerm(text, 'ada|wheelchair|mobility|accessible|accessibility|ramp|silla de ruedas|accesible|movilidad')) {
     slots.ada_required = true;
   }
-  if (hasTerm(text, 'uninsured|no insurance|without insurance|free|sliding[- ]scale|sin seguro|gratis')) {
+  if (hasTerm(text, 'uninsured|no insurance|without insurance|free|sliding[- ]scale|sin seguro|gratis|gratuita|gratuito')) {
     slots.uninsured = true;
   }
 
