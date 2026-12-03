@@ -1,0 +1,56 @@
+{
+  "name": "AidMesh Concierge",
+  "description": "Browser-native civic aid coordinator routing anonymized queries across independent free clinic and emergency shelter origins with strict on-device PII isolation.",
+  "url": "http://localhost:8001",
+  "version": "1.0.0",
+  "protocolVersions": [
+    "0.3",
+    "nsdeploy-actions-v1",
+    "mcp-bridge/2025-03-26"
+  ],
+  "provider": {
+    "organization": "AidMesh (Open Agentic Web)",
+    "url": "https://github.com/shikhar-gangwar/Agentify-Web"
+  },
+  "capabilities": {
+    "streaming": true,
+    "pushNotifications": false,
+    "stateTransitionHistory": true
+  },
+  "defaultInputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "privacy": {
+    "sly_data_isolation": "strict",
+    "allow_external_leak": false,
+    "consent_required": true
+  },
+  "skills": [
+    {
+      "id": "civic_intake_routing",
+      "name": "Private Civic Intake & Peer Routing",
+      "description": "Parses EN/ES civic goals, quarantines PII in browser sessionStorage, obtains explicit user Consent Card approval, and queries independent clinic and shelter origins.",
+      "tags": [
+        "civic-aid",
+        "privacy",
+        "multi-origin",
+        "zero-key"
+      ]
+    },
+    {
+      "id": "sanitized_followup_concierge",
+      "name": "Zero-PII Follow-Up Concierge",
+      "description": "Answers hours, transit, walk-in, ADA, and bilingual questions strictly over matched public clinic/shelter records.",
+      "tags": [
+        "concierge",
+        "bilingual",
+        "accessibility"
+      ]
+    }
+  ]
+}

@@ -11,6 +11,7 @@
   "exports": [
     "agent-manifest.json",
     ".well-known/agent-manifest.json",
+    ".well-known/agent-card.json",
     "aidmesh_concierge.network.json",
     "links.json"
   ],
