@@ -40,11 +40,13 @@ const dataReady = fetch('../data/shelters.json')
 function normalizeCityQuery(raw) {
   const cleaned = String(raw || '')
     .split(',')[0]
-    .replace(/\s+(?:or|wa|ny|tx|il)$/i, '')
+    .replace(/\s+(?:or|wa|ny|tx|il|ca)$/i, '')
     .trim()
     .toLowerCase();
   if (cleaned === 'nyc' || cleaned === 'new york city' || cleaned === 'manhattan' || cleaned === 'brooklyn') return 'new york';
   if (cleaned === 'pdx') return 'portland';
+  if (cleaned === 'sf' || cleaned === 'san fran') return 'san francisco';
+  if (cleaned === 'la' || cleaned === 'l.a.') return 'los angeles';
   return cleaned;
 }
 
@@ -147,6 +149,47 @@ const actions = {
       })),
     };
   },
+  'tools/list': () => ({
+    protocolVersion: '2025-03-26',
+    tools: [
+      {
+        name: 'lookup_shelters',
+        description: 'Search community emergency shelters by city, open beds, age policy, family eligibility, language, and ADA access.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            city: { type: 'string' },
+            age: { type: 'number' },
+            family_household: { type: 'boolean' },
+            language: { type: 'string' },
+            ada_required: { type: 'boolean' },
+            include_full: { type: 'boolean' },
+          },
+          required: ['city'],
+        },
+      },
+      {
+        name: 'ping',
+        description: 'Health check for AidMesh Emergency Shelter Peer.',
+        inputSchema: { type: 'object', properties: {} },
+      },
+    ],
+  }),
+  'tools/call': async ({ name, arguments: toolArgs = {} } = {}) => {
+    const handler = actions[name];
+    if (!handler || name === 'tools/list' || name === 'tools/call') {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: `Unknown Shelter Peer MCP tool: ${name}` }],
+      };
+    }
+    const out = await handler(toolArgs);
+    return {
+      isError: false,
+      content: [{ type: 'text', text: JSON.stringify(out) }],
+      structuredContent: out,
+    };
+  },
 };
 
 window.addEventListener('message', async (event) => {
@@ -157,13 +200,33 @@ window.addEventListener('message', async (event) => {
     return;
   }
 
-  if (!event.data || event.data.type !== 'nsdeploy-actions-v1') return;
+  const data = event.data;
+  if (!data) return;
 
-  const requestId = event.data.requestId || null;
-  const action = event.data.action || event.data.payload?.action;
-  const params = event.data.action
-    ? (event.data.payload ?? event.data.params ?? {})
-    : (event.data.payload?.params ?? event.data.params ?? {});
+  if (data.jsonrpc === '2.0' && data.method) {
+    const handler = actions[data.method];
+    let rpcResponse;
+    if (!handler) {
+      rpcResponse = { jsonrpc: '2.0', id: data.id ?? null, error: { code: -32601, message: `Method not found: ${data.method}` } };
+    } else {
+      try {
+        const result = await handler(data.params || {});
+        rpcResponse = { jsonrpc: '2.0', id: data.id ?? null, result };
+      } catch (err) {
+        rpcResponse = { jsonrpc: '2.0', id: data.id ?? null, error: { code: -32000, message: err.message } };
+      }
+    }
+    event.source.postMessage(rpcResponse, event.origin);
+    return;
+  }
+
+  if (data.type !== 'nsdeploy-actions-v1') return;
+
+  const requestId = data.requestId || null;
+  const action = data.action || data.payload?.action;
+  const params = data.action
+    ? (data.payload ?? data.params ?? {})
+    : (data.payload?.params ?? data.params ?? {});
 
   const handler = actions[action];
   let result;

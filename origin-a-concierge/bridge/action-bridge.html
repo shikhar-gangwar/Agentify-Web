@@ -65,6 +65,53 @@ const actions = {
     isolation_level: 'strict',
     error: 'Access denied: sly_data and private sessionStorage profiles never leave Origin A.',
   }),
+  'tools/list': async () => {
+    const manifest = await manifestReady;
+    return {
+      protocolVersion: '2025-03-26',
+      tools: [
+        {
+          name: 'ping',
+          description: 'Health check and strict sly_data isolation policy status for AidMesh Origin A.',
+          inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        },
+        {
+          name: 'get_capabilities',
+          description: 'List AidMesh Origin A spec version and declared website_* DOM module capabilities.',
+          inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        },
+        {
+          name: 'discover_network',
+          description: 'Inspect declarative aidmesh_concierge.network.json agent topology and peer links.',
+          inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        },
+      ],
+      blockedTools: ['read_sly_data'],
+      website_modules: (manifest?.actions?.modules || []).map((m) => m.name),
+    };
+  },
+  'tools/call': async ({ name, arguments: toolArgs = {} } = {}) => {
+    if (name === 'read_sly_data') {
+      const denied = actions.read_sly_data();
+      return {
+        isError: true,
+        content: [{ type: 'text', text: denied.error }],
+        structuredContent: denied,
+      };
+    }
+    if (!name || !['ping', 'get_capabilities', 'discover_network'].includes(name)) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: `Unknown or non-public Origin A MCP tool: ${name}` }],
+      };
+    }
+    const out = await actions[name](toolArgs);
+    return {
+      isError: false,
+      content: [{ type: 'text', text: JSON.stringify(out) }],
+      structuredContent: out,
+    };
+  },
 };
 
 window.addEventListener('message', async (event) => {
@@ -75,13 +122,33 @@ window.addEventListener('message', async (event) => {
     return;
   }
 
-  if (!event.data || event.data.type !== 'nsdeploy-actions-v1') return;
+  const data = event.data;
+  if (!data) return;
 
-  const requestId = event.data.requestId || null;
-  const action = event.data.action || event.data.payload?.action;
-  const params = event.data.action
-    ? (event.data.payload ?? event.data.params ?? {})
-    : (event.data.payload?.params ?? event.data.params ?? {});
+  if (data.jsonrpc === '2.0' && data.method) {
+    const handler = actions[data.method];
+    let rpcResponse;
+    if (!handler) {
+      rpcResponse = { jsonrpc: '2.0', id: data.id ?? null, error: { code: -32601, message: `Method not found: ${data.method}` } };
+    } else {
+      try {
+        const result = await handler(data.params || {});
+        rpcResponse = { jsonrpc: '2.0', id: data.id ?? null, result };
+      } catch (err) {
+        rpcResponse = { jsonrpc: '2.0', id: data.id ?? null, error: { code: -32000, message: err.message } };
+      }
+    }
+    event.source.postMessage(rpcResponse, event.origin);
+    return;
+  }
+
+  if (data.type !== 'nsdeploy-actions-v1') return;
+
+  const requestId = data.requestId || null;
+  const action = data.action || data.payload?.action;
+  const params = data.action
+    ? (data.payload ?? data.params ?? {})
+    : (data.payload?.params ?? data.params ?? {});
 
   const handler = actions[action];
   let result;
