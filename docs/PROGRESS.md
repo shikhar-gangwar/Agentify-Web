@@ -8,8 +8,8 @@
 
 | Dimension | Current State |
 | :--- | :--- |
-| **Build Phase** | **Segments 0–5 Complete** · Ready for **Segment 6 (Public HTTPS Deploy & Live Otari Verification)** |
-| **Test Suite** | **75 / 75 passing** across 13 suites (`< 800ms` local run) |
+| **Build Phase** | **Segments 0–5 + Final Feature Sprint Complete** · Ready for **Segment 6 (Public HTTPS Deploy & Live Otari Verification)** |
+| **Test Suite** | **85 / 85 passing** across 14 suites (`< 900ms` local run) |
 | **Origin Consistency** | `node scripts/configure-origins.mjs --check` passing across `:8001`, `:8002`, `:8003` |
 | **CI Pipeline** | GitHub Actions ([`.github/workflows/conformance.yml`](../.github/workflows/conformance.yml)) configured for Node 20 + Python 3.11 |
 | **Public Repository** | [`https://github.com/shikhar-gangwar/Agentify-Web`](https://github.com/shikhar-gangwar/Agentify-Web) (`main`) |
@@ -26,7 +26,7 @@
 | **Segment 2** | Independent Cross-Origin Peers (`:8002`, `:8003`) | **Done** | `origin-b-clinic-peer/` (7 clinics), `origin-c-shelter-peer/` (8 shelters) across 6 cities, CORS `_headers`, `.well-known/*`, `nsdeploy-actions-v1` bridges, peer status landing pages |
 | **Segment 3** | Reusable OSS Privacy Package (`@aidmesh/private-filter`) | **Done** | Zero-dependency ESM `packages/private-filter/index.mjs`, `README.md`, `package.json`, `test.mjs`, byte-identical copy in `origin-a-concierge/lib/private-filter.mjs` |
 | **Segment 4** | Agentic UX, Motion & Conversational Planning | **Done** | `lib/agent-planner.mjs` (`website_parse_intent`, `website_answer_followup`), `lib/synthesizer.mjs`, `lib/i18n.mjs` (`EN`/`ES`), `runtime/ui.js`, glassmorphic responsive `styles.css`, SVG Agent Mesh tab, Consent Card, Judge Security Sandbox |
-| **Segment 5** | Automated Spec, Bridge, BYOK & Latency Verification | **Done** | Expanded to **75/75** tests across 6 files (`private-filter/test.mjs`, `conformance.test.mjs`, `bridge-execution.test.mjs`, `runtime-and-byok.test.mjs`, `configure-origins.test.mjs`, `http-and-bridge.test.mjs`), `verify-live-origins.mjs`, `browser-e2e.mjs`, dual-stack server `<50ms` avg latency |
+| **Segment 5** | Automated Spec, Bridge, BYOK, Latency & Agent Eval Verification | **Done** | Expanded to **85/85** tests across 7 files (`private-filter/test.mjs`, `conformance.test.mjs`, `bridge-execution.test.mjs`, `runtime-and-byok.test.mjs`, `configure-origins.test.mjs`, `http-and-bridge.test.mjs`, `agent-eval.test.mjs`), `verify-live-origins.mjs`, `browser-e2e.mjs`, dual-stack server `<50ms` avg latency, plus Crisis Escalation Guardrail, Autonomous Plan B Recovery, Web Speech Voice Intake, and Privacy Audit Eval Scorecard |
 | **Segment 6** | Public Multi-Origin HTTPS Deploy & Live Otari Test | **Next** | Deploy Origins A/B/C to 3 HTTPS static hosts, run `configure-origins.mjs`, test live `https://api.otari.ai/api/v1` key in Incognito, update `docs/OTARI_FEEDBACK.md` |
 | **Segment 7** | Demo Video, Screenshots & Devpost Submission | **Pending** | Record `<= 1:45` human-narrated YouTube demo (`docs/DEMO_SCRIPT.md`), capture 7 1080p screenshots, submit on Devpost (`docs/DEVPOST_SUBMISSION.md`) |
 
@@ -49,23 +49,24 @@
 - Enforced strict `sly_data` storage in `sessionStorage` only (no `localStorage`, cookies, URL parameters, or LLM prompt exposure), plus `_assertAllowedPeer()` before iframe creation and `event.origin` validation inside every bridge.
 
 ### C. Agentic Intake, Concierge UX & Zero-Key / Otari BYOK
-- **Neuro-SAN Graph Execution**: `runtime/runner.js` maps `aidmesh_concierge.network.json` (`intake_coordinator`, `privacy_gatekeeper`, `match_synthesizer`) and wires all 5 declared actions:
-  1. `website_parse_intent` — extracts EN/ES civic slots while quarantining accidental inline emails, phones, SSNs, and names via `quarantineInlinePii()`.
-  2. `website_read_intake` — persists intake to isolated Origin A `sly_data`.
-  3. `website_filter_fields` — executes `filterWithAudit()` before consent preview.
-  4. `website_render_matches` — safely renders escaped clinic/shelter cards with bed meters, transit, spoken languages, ADA/walk-in badges, `tel:` links, and copy-address buttons.
+- **Neuro-SAN Graph Execution**: `runtime/runner.js` maps `aidmesh_concierge.network.json` (`intake_coordinator`, `privacy_gatekeeper`, `match_synthesizer`, with `crisis_guardrail` & `recovery_planner` middleware) and wires all 5 declared actions plus autonomous goal recovery:
+  1. `website_parse_intent` — extracts EN/ES civic slots while quarantining accidental inline emails, phones, SSNs, DOBs, street addresses, and names via `quarantineInlinePii()`, and runs local-only `detectCrisisSignal()` for acute emergencies without false positives on routine `"emergency shelter"` / `"urgent clinic"` phrasing.
+  2. `website_read_intake` — persists intake to isolated Origin A `sly_data` and triggers an immediate `role="alert"` bilingual Immediate Help Banner (`911`, `988`, `211`) before peer calls when acute danger is detected.
+  3. `website_filter_fields` — executes `filterWithAudit()` before consent preview (including optional Plan B `include_full` recovery parameters).
+  4. `website_render_matches` — safely renders escaped clinic/shelter cards with bed meters, transit, spoken languages, ADA/walk-in badges, `tel:` links, copy-address buttons, and renders an **Agent Recovery Proposal** banner with 1-click **Review Plan B Consent** when strict constraints yield 0 open shelters or 0 eligible clinics.
   5. `website_answer_followup` — answers follow-up questions (`Walk-ins?`, `Open 24/7?`, `Transit?`, `Checklist`, etc.) strictly over sanitized match records.
-- **Interactive UI**: Sticky glassmorphic topbar, expandable Mesh status drawer, 3 quick-load scenarios (**Elena · Portland**, **Marcus · Seattle**, **Sofía · Chicago**), 6 quick-city chips across 6 covered cities (`Portland`, `Salem`, `Seattle`, `New York`, `Austin`, `Chicago`), interactive Consent Card with optional-field toggles & live SHA-256 recomputation, segmented tabs (`Matches`, `Agent Mesh (:8001)` with clickable SVG topology, `Privacy Audit` with live Leak Guard / Rogue Origin / Bridge Vault Isolation tests), symmetric `EN`/`ES` toggle, print-ready stylesheet, and Zero-Key default + Mozilla Otari (`https://api.otari.ai/api/v1`, `openai:gpt-4o-mini` / `provider:model` presets & `/models` check) BYOK drawer.
+- **Interactive UI**: Sticky calm header, expandable Mesh status drawer, progressive Web Speech API (`SpeechRecognition || webkitSpeechRecognition`) voice intake toggle (`en-US` / `es-ES`), 3 quick-load scenarios (**Elena · Portland**, **Marcus · Seattle**, **Sofía · Chicago**), 8 quick-city chips across 8 covered cities (`Portland`, `Salem`, `Seattle`, `New York`, `Austin`, `Chicago`, `Los Angeles`, `Denver`), interactive Consent Card with optional-field toggles & live SHA-256 recomputation, segmented tabs (`Matches`, `System Map` with clickable SVG topology, `Privacy Audit` with Judge Security Sandbox + Verified Agent Eval Rubric scorecard), symmetric `EN`/`ES` toggle, print-ready stylesheet, and Zero-Key default + Mozilla Otari (`https://api.otari.ai/api/v1`, `openai:gpt-4o-mini` / `provider:model` presets & `/models` check) BYOK drawer.
 
 ### D. Performance & Automated Verification
 - **Low-latency local serving**: `scripts/dev-cors-server.py` binds dual-stack IPv4 (`127.0.0.1`) + IPv6 (`::1`) HTTP/1.1 keep-alive listeners without reverse-DNS lookups, adds explicit UTF-8 and `image/svg+xml` MIME mappings, and pairs with 9 `<link rel="modulepreload">` tags in `origin-a-concierge/index.html`.
-- **Automated test coverage (75/75 passing across 13 suites)**:
+- **Automated test coverage (85/85 passing across 14 suites)**:
   - `packages/private-filter/test.mjs` — 6 unit tests (cloning, type checks, recursive secret blocking, civic allowlisting, canonical SHA-256, `filterWithAudit` fail-closed).
-  - `tests/conformance.test.mjs` — 56 static spec, manifest parity, multi-hop `max_hop_depth: 1` parity, dangling-ref, `configure-origins` consistency, byte-parity, `_assertAllowedPeer`, `EN`/`ES` i18n parity, bilingual synthesizer, `agent-planner` edge-case, bridge action, multi-city dataset, `modulepreload`, and secret-hygiene tests.
-  - `tests/bridge-execution.test.mjs` — 4 VM-isolated execution tests running all three `action-bridge.html` files (`lookup_clinics`, `lookup_shelters`, live `max_hop_depth: 1` B→C non-PII handoff + recursion guard, `ping`, `get_capabilities`, `discover_network`, Origin A `read_sly_data` block, and rogue `event.origin` rejection).
+  - `tests/conformance.test.mjs` — 59 static spec, manifest parity, multi-hop `max_hop_depth: 1` parity, dangling-ref, `configure-origins` consistency, byte-parity, `_assertAllowedPeer`, `EN`/`ES` i18n parity, bilingual synthesizer, `agent-planner` edge-case, bridge action, multi-city dataset, `modulepreload`, and secret-hygiene tests.
+  - `tests/bridge-execution.test.mjs` — 6 VM-isolated execution tests running all three `action-bridge.html` files (`lookup_clinics`, `lookup_shelters`, live `max_hop_depth: 1` B→C non-PII handoff + recursion guard, `ping`, `get_capabilities`, `discover_network`, Origin A `read_sly_data` block, MCP `tools/list` + `tools/call`, and rogue `event.origin` rejection).
   - `tests/runtime-and-byok.test.mjs` — 4 tests verifying `resolvePeerAction()` capability routing, `runner.js` tool table execution, SSE streaming Otari BYOK (`stream: true`), HTTP error fallback, and inline PII quarantine before LLM fetch.
   - `tests/configure-origins.test.mjs` — 1 isolated temp-workspace test verifying HTTPS `--origin-a/b/c` rewriting and `--reset-local` consistency.
   - `tests/http-and-bridge.test.mjs` — 4 live server tests spawning `dev-cors-server.py` on isolated ports `18001–18003` to verify HTTP `200`, `Access-Control-Allow-Origin: *`, strict MIME types, `OPTIONS` `204` preflight, `< 50ms` average dual-stack latency, and `scripts/verify-live-origins.mjs`.
+  - `tests/agent-eval.test.mjs` — 5 rubric suites (20+ EN/ES scenarios) scoring `0.0%` PII Leak Rate, `>=95%` Intent Extraction Accuracy across all 8 HSDS cities, `100%` Crisis Escalation Recall & Precision, and `100%` Autonomous Plan B Recovery Validity.
 
 ---
 
