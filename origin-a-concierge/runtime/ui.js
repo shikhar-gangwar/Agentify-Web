@@ -52,6 +52,7 @@ function formatReadableTags(payload, lang = 'en') {
         uninsured: 'Sin seguro',
         family_household: 'Familia',
         ada_required: 'Acceso ADA',
+        include_full: 'Incluir refugios en lista de espera',
       }
     : {
         city: 'City',
@@ -61,6 +62,7 @@ function formatReadableTags(payload, lang = 'en') {
         uninsured: 'Uninsured / Sliding Scale',
         family_household: 'Family Shelter',
         ada_required: 'ADA Accessible',
+        include_full: 'Include waitlist / referral shelters',
       };
   const yesLabel = lang === 'es' ? 'Sí' : 'Yes';
   return Object.entries(payload)
