@@ -172,6 +172,111 @@ export function detectCrisisSignal(rawText = '') {
 }
 
 /**
+ * Bounded goal-oriented Plan B recovery generator when constrained criteria return zero
+ * eligible clinics or open shelters. Preserves city and Consent Card approval requirements.
+ */
+export function proposeRecoveryPlan(criteria = {}, clinics = [], shelters = [], lang = 'en') {
+  const isEs = lang === 'es';
+  const baseCriteria = { ...(criteria || {}) };
+  assertNoSecrets(baseCriteria);
+
+  const needs = baseCriteria.needs || 'both';
+  const wantsClinic = needs === 'clinic' || needs === 'both';
+  const wantsShelter = needs === 'shelter' || needs === 'both';
+  const city = baseCriteria.city || (isEs ? 'tu ciudad' : 'your city');
+
+  const eligibleClinics = (Array.isArray(clinics) ? clinics : []).filter((c) => c.eligible !== false);
+  const eligibleShelters = (Array.isArray(shelters) ? shelters : []).filter((s) => s.eligible !== false);
+
+  const missingShelter = wantsShelter && eligibleShelters.length === 0;
+  const missingClinic = wantsClinic && eligibleClinics.length === 0;
+
+  if (!missingShelter && !missingClinic) {
+    return {
+      needed: false,
+      strategy: null,
+      reason: '',
+      deltaLabel: '',
+      proposedCriteria: null,
+      removedFields: [],
+      addedFlags: [],
+    };
+  }
+
+  let strategy = null;
+  let reason = '';
+  let deltaLabel = '';
+  const proposedCriteria = { ...baseCriteria };
+  const removedFields = [];
+  const addedFlags = [];
+
+  if (missingShelter && baseCriteria.include_full !== true) {
+    strategy = 'include_full_shelters';
+    proposedCriteria.include_full = true;
+    addedFlags.push('include_full');
+    deltaLabel = isEs ? '+ Incluir refugios en lista de espera' : '+ Include waitlist / referral shelters';
+    reason = isEs
+      ? `0 camas abiertas inmediatas coincidieron en ${city}. Plan B mantiene tu ciudad y consulta refugios con lista de espera o acceso coordinado.`
+      : `0 immediate open shelter beds matched in ${city}. Plan B keeps your city and includes waitlisted or coordinated-access shelters to surface intake desks.`;
+  } else if (baseCriteria.language) {
+    const prevLang = baseCriteria.language;
+    delete proposedCriteria.language;
+    removedFields.push('language');
+    strategy = 'relax_language';
+    deltaLabel = isEs ? `- Quitar filtro estricto de idioma (${prevLang})` : `- Widen language filter (${prevLang})`;
+    reason = isEs
+      ? `Ninguna opción elegible coincidió con idioma "${prevLang}". Plan B amplía el idioma para mostrar clínicas y refugios con interpretación telefónica.`
+      : `Strict "${prevLang}" filtering left no eligible matches. Plan B widens language so facilities offering interpreter lines appear.`;
+  } else if (baseCriteria.family_household || baseCriteria.uninsured || baseCriteria.ada_required) {
+    if (baseCriteria.family_household) {
+      delete proposedCriteria.family_household;
+      removedFields.push('family_household');
+      strategy = 'relax_family_filter';
+      deltaLabel = isEs ? '- Ampliar filtro familiar (confirmar por teléfono)' : '- Widen family unit filter (call to confirm)';
+      reason = isEs
+        ? `No hubo unidades familiares disponibles en ${city}. Plan B muestra centros de navegación y albergues generales para pedir derivación directa.`
+        : `No family-unit shelters were open in ${city}. Plan B widens household filters so navigation centers can help route your family by phone.`;
+    } else if (baseCriteria.uninsured) {
+      delete proposedCriteria.uninsured;
+      removedFields.push('uninsured');
+      strategy = 'relax_uninsured_filter';
+      deltaLabel = isEs ? '- Mostrar clínicas sin filtro de seguro' : '- Show clinics without uninsured gate';
+      reason = isEs
+        ? `No hubo clínicas gratuitas directas en ${city}. Plan B muestra clínicas comunitarias cercanas para confirmar tarifa ajustable.`
+        : `No direct free-clinic matches returned in ${city}. Plan B widens clinic filters so you can confirm sliding-scale intake by phone.`;
+    } else {
+      delete proposedCriteria.ada_required;
+      removedFields.push('ada_required');
+      strategy = 'relax_ada_filter';
+      deltaLabel = isEs ? '- Ampliar filtro ADA (verificar accesibilidad antes de ir)' : '- Widen ADA filter (verify access by phone)';
+      reason = isEs
+        ? `El filtro ADA estricto dejó 0 opciones en ${city}. Plan B amplía resultados para llamar y confirmar adaptaciones de entrada.`
+        : `Strict ADA filtering left 0 options in ${city}. Plan B lists nearby sites so you can call ahead to confirm entrance accommodations.`;
+    }
+  } else {
+    strategy = 'expand_to_all_needs';
+    proposedCriteria.needs = 'both';
+    addedFlags.push('needs=both');
+    deltaLabel = isEs ? '+ Buscar Clínica y Refugio juntos' : '+ Expand to both Clinics & Shelters';
+    reason = isEs
+      ? `0 resultados para "${needs}" en ${city}. Plan B amplía a clínicas y refugios conjuntos para encontrar centros de derivación cercanos.`
+      : `0 matches returned for "${needs}" in ${city}. Plan B widens to both clinics and shelters to surface cross-referral hubs.`;
+  }
+
+  assertNoSecrets(proposedCriteria);
+
+  return {
+    needed: true,
+    strategy,
+    reason,
+    deltaLabel,
+    proposedCriteria,
+    removedFields,
+    addedFlags,
+  };
+}
+
+/**
  * Deterministic Zero-Key natural-language parser converting EN/ES goals into clean civic slots.
  */
 export function deterministicParseIntent(redactedText = '') {
