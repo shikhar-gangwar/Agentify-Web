@@ -241,13 +241,108 @@ export function resolvePeerAction(peer, preferredActions = []) {
     ? peer.manifest.actions.modules.map((m) => m?.name).filter(Boolean)
     : [];
   const candidates = [...new Set([...bridgeActs, ...manifestActs])].filter(
-    (name) => !['ping', 'get_capabilities', 'discover_network', 'read_sly_data'].includes(name)
+    (name) => !['ping', 'get_capabilities', 'discover_network', 'read_sly_data', 'tools/list', 'tools/call'].includes(name)
   );
 
   for (const preferred of preferredActions) {
     if (candidates.includes(preferred)) return preferred;
   }
   return candidates[0] || preferredActions[0] || null;
+}
+
+const webMcpRegistry = [];
+
+/**
+ * Registers safe, non-PII WebMCP (navigator.modelContext) tools when supported by the browser,
+ * keeping a local diagnostic list so UI & tests can inspect tool schemas cleanly.
+ */
+export function registerWebMcpTools({
+  invokeSearch = null,
+  invokeFollowup = null,
+  getMeshStatus = null,
+} = {}) {
+  const tools = [
+    {
+      name: 'aidmesh_find_support',
+      description: 'Search independent free clinic and emergency shelter peers using explicit non-PII criteria and interactive Consent Card verification.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          city: { type: 'string', description: 'City name (e.g., Portland, Seattle, Austin, Chicago, New York, Salem, San Francisco, Los Angeles)' },
+          needs: { type: 'string', enum: ['both', 'clinic', 'shelter'] },
+          age: { type: 'number', minimum: 0, maximum: 120 },
+          language: { type: 'string' },
+          uninsured: { type: 'boolean' },
+          family_household: { type: 'boolean' },
+          ada_required: { type: 'boolean' },
+        },
+        required: ['city'],
+        additionalProperties: false,
+      },
+      execute: async (input = {}) => (
+        typeof invokeSearch === 'function'
+          ? await invokeSearch(input)
+          : { status: 'ready', message: 'Use Consent Card flow to query peers.' }
+      ),
+    },
+    {
+      name: 'aidmesh_ask_followup',
+      description: 'Ask a follow-up question strictly over sanitized public clinic and shelter matches.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          question: { type: 'string' },
+          lang: { type: 'string', enum: ['en', 'es'] },
+        },
+        required: ['question'],
+        additionalProperties: false,
+      },
+      execute: async (input = {}) => (
+        typeof invokeFollowup === 'function'
+          ? await invokeFollowup(input)
+          : await invokeAction('website_answer_followup', input)
+      ),
+    },
+    {
+      name: 'aidmesh_mesh_status',
+      description: 'Inspect connected cross-origin Open Agentic Web peer status and strict sly_data isolation policy (never exposes private intake or API keys).',
+      inputSchema: {
+        type: 'object',
+        properties: {},
+        additionalProperties: false,
+      },
+      execute: async () => (
+        typeof getMeshStatus === 'function'
+          ? await getMeshStatus()
+          : { origin: runtimeState.origin, identity: runtimeState.manifest?.name || 'aidmesh_concierge', sly_data_isolation: 'strict' }
+      ),
+    },
+  ];
+
+  webMcpRegistry.length = 0;
+  webMcpRegistry.push(...tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })));
+
+  let nativeRegistered = false;
+  const mc = typeof navigator !== 'undefined' ? navigator.modelContext : null;
+  if (mc) {
+    try {
+      if (typeof mc.provideContext === 'function') {
+        mc.provideContext({ tools });
+        nativeRegistered = true;
+      } else if (typeof mc.registerTool === 'function') {
+        tools.forEach((tool) => mc.registerTool(tool));
+        nativeRegistered = true;
+      }
+    } catch (err) {
+      console.warn('WebMCP registration skipped:', err?.message || err);
+    }
+  }
+
+  return { registeredCount: tools.length, nativeRegistered, tools: [...webMcpRegistry] };
+}
+
+export function getRegisteredWebMcpTools() {
+  return [...webMcpRegistry];
 }
 
 export function getRuntimeState() {
@@ -257,5 +352,6 @@ export function getRuntimeState() {
     network: runtimeState.network,
     links: runtimeState.links,
     initialized: runtimeState.initialized,
+    webMcpTools: [...webMcpRegistry],
   };
 }
