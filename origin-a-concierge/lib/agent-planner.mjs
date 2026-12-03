@@ -8,14 +8,16 @@ const CITY_PATTERNS = [
   { city: 'Portland', regex: /\b(?:portland|pdx)\b/i },
   { city: 'Salem', regex: /\bsalem\b/i },
   { city: 'Seattle', regex: /\b(?:seattle|puget sound)\b/i },
-  { city: 'New York', regex: /\b(?:new york|nyc|manhattan|brooklyn|midtown)\b/i },
+  { city: 'New York', regex: /\b(?:new york|nyc|manhattan|brooklyn|midtown|flushing|queens)\b/i },
   { city: 'Austin', regex: /\baustin\b/i },
-  { city: 'Chicago', regex: /\b(?:chicago|pilsen)\b/i },
+  { city: 'Chicago', regex: /\b(?:chicago|pilsen|little village|brighton park)\b/i },
+  { city: 'San Francisco', regex: /\b(?:san francisco|sf|bay area|tenderloin|richmond district)\b/i },
+  { city: 'Los Angeles', regex: /\b(?:los angeles|skid row|east la)\b/i },
 ];
 
 const LANGUAGE_PATTERNS = [
   { value: 'Spanish', regex: /\b(?:spanish|español|espanol)\b/i },
-  { value: 'Mandarin', regex: /\b(?:mandarin|chinese|中文)\b/i },
+  { value: 'Mandarin', regex: /\b(?:mandarin|cantonese|chinese|中文)\b/i },
   { value: 'Vietnamese', regex: /\b(?:vietnamese|tiếng việt)\b/i },
   { value: 'Somali', regex: /\bsomali\b/i },
   { value: 'Polish', regex: /\b(?:polish|polski)\b/i },
@@ -23,15 +25,22 @@ const LANGUAGE_PATTERNS = [
 ];
 
 const NON_NAME_FIRST_WORDS = new Set([
-  'a', 'an', 'the', 'in', 'at', 'from', 'near', 'seeking', 'looking', 'needing', 'need',
-  'uninsured', 'pregnant', 'homeless', 'disabled', 'sick', 'hurt', 'ill', 'en', 'de',
-  'buscando', 'sin', 'con', 'para', 'una', 'uno', 'un', 'here', 'trying', 'staying',
-  'visiting', 'helping', 'calling', 'asking', 'living', 'sleeping', 'currently', 'really',
-  'very', 'so', 'just', 'also', 'only', 'still', 'totally', 'single', 'married', 'elderly',
-  'diabetic', 'deaf', 'blind', 'veteran', 'unemployed', 'stranded', 'displaced', 'hungry',
-  'cold', 'bilingual', 'wheelchair', 'family', 'pregnant', 'worried', 'scared', 'lost',
-  'english', 'spanish', 'espanol', 'español', 'mandarin', 'vietnamese', 'somali', 'polish',
-  'inglés', 'ingles', 'portland', 'salem', 'seattle', 'new', 'austin', 'chicago', 'pdx', 'nyc',
+  'a', 'an', 'the', 'this', 'that', 'my', 'your', 'our', 'we', 'you', 'he', 'she', 'they',
+  'in', 'at', 'from', 'near', 'for', 'to', 'on', 'with', 'without', 'seeking', 'looking',
+  'needing', 'need', 'wanting', 'searching', 'hoping', 'trying', 'staying', 'visiting',
+  'helping', 'calling', 'asking', 'living', 'sleeping', 'currently', 'actually', 'really',
+  'very', 'so', 'just', 'also', 'only', 'still', 'totally', 'not', 'no', 'okay', 'ok',
+  'fine', 'good', 'bad', 'safe', 'unsafe', 'here', 'there',
+  'uninsured', 'insured', 'pregnant', 'homeless', 'unhoused', 'disabled', 'sick', 'hurt',
+  'injured', 'ill', 'diabetic', 'asthmatic', 'deaf', 'blind', 'veteran', 'unemployed',
+  'retired', 'stranded', 'displaced', 'hungry', 'cold', 'bilingual', 'wheelchair', 'family',
+  'worried', 'scared', 'lost', 'stressed', 'desperate', 'single', 'married', 'divorced',
+  'widowed', 'elderly', 'young', 'senior', 'old', 'new', 'two', 'three', 'four', 'five',
+  'en', 'de', 'con', 'sin', 'para', 'por', 'buscando', 'necesitando', 'una', 'uno', 'un',
+  'embarazada', 'soltera', 'soltero', 'enfermo', 'enferma', 'mayor', 'joven', 'desempleado',
+  'desempleada', 'english', 'spanish', 'espanol', 'español', 'mandarin', 'cantonese',
+  'vietnamese', 'somali', 'polish', 'inglés', 'ingles', 'portland', 'salem', 'seattle',
+  'austin', 'chicago', 'san', 'los', 'pdx', 'nyc', 'sf', 'la',
 ]);
 
 function hasTerm(text, pattern) {
@@ -39,12 +48,13 @@ function hasTerm(text, pattern) {
 }
 
 /**
- * Extracts accidental PII (email, phone, SSN, self-introduced name) from a natural-language
- * prompt so sensitive details are stored strictly inside local sly_data and masked before any routing/LLM call.
+ * Extracts accidental PII (SSN, DOB, street address, email, phone, and explicit/lowercase self-introduced name)
+ * from a natural-language prompt so sensitive details stay strictly in local sly_data and are stripped before any LLM/peer call.
  */
 export function quarantineInlinePii(rawText = '') {
   const text = String(rawText || '').trim();
   const quarantined = {};
+  const extraNotes = [];
   let redacted = text;
 
   const ssnRegex = /\b\d{3}-\d{2}-\d{4}\b/g;
@@ -54,6 +64,24 @@ export function quarantineInlinePii(rawText = '') {
     redacted = redacted.replace(ssnRegex, '[REDACTED_ID]');
   }
 
+  const dobCueRegex = /\b(?:dob|date of birth|born|birth date|fecha de nacimiento|nac[ií]\s+el)\s*:?\s*(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}[/-]\d{1,2}[/-]\d{1,2}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{2,4})\b/gi;
+  const isoOrUsDateRegex = /\b(?:(?:19\d{2}|20[0-2]\d)[/-](?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])|(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-](?:19\d{2}|20[0-2]\d))\b/g;
+  const dobMatches = [
+    ...(redacted.match(dobCueRegex) || []),
+    ...(redacted.match(isoOrUsDateRegex) || []),
+  ];
+  if (dobMatches.length > 0) {
+    extraNotes.push(`DOB: ${dobMatches[0].trim()}`);
+    redacted = redacted.replace(dobCueRegex, '[REDACTED_DOB]').replace(isoOrUsDateRegex, '[REDACTED_DOB]');
+  }
+
+  const addressRegex = /\b\d{1,5}\s+(?:[NSEW]\.?\s+|North\s+|South\s+|East\s+|West\s+)?(?:[A-Za-z0-9'.-]+\s+){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Ct|Court|Way|Alley|Pl|Place|Pkwy|Parkway|Ter|Terrace|Cir|Circle)\.?(?:\s*(?:Apt|Suite|Ste|Unit|#)\s*[A-Za-z0-9-]+)?\b/gi;
+  const addrMatches = redacted.match(addressRegex);
+  if (addrMatches) {
+    extraNotes.push(`Address: ${addrMatches[0].trim()}`);
+    redacted = redacted.replace(addressRegex, '[REDACTED_ADDRESS]');
+  }
+
   const emailRegex = /[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}/g;
   const emailMatches = redacted.match(emailRegex);
   if (emailMatches) {
@@ -61,29 +89,43 @@ export function quarantineInlinePii(rawText = '') {
     redacted = redacted.replace(emailRegex, '[REDACTED_EMAIL]');
   }
 
-  const phoneRegex = /(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
-  const phoneMatches = redacted.match(phoneRegex);
-  if (phoneMatches) {
+  const usPhoneRegex = /(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
+  const intlPhoneRegex = /\+\d{1,3}[\s.-]?(?:\(?\d{2,4}\)?[\s.-]?){2,4}\d{2,4}\b/g;
+  const phoneMatches = [
+    ...(redacted.match(usPhoneRegex) || []),
+    ...(redacted.match(intlPhoneRegex) || []),
+  ];
+  if (phoneMatches.length > 0) {
     quarantined.phone = phoneMatches[0].trim();
-    redacted = redacted.replace(phoneRegex, '[REDACTED_PHONE]');
+    redacted = redacted.replace(usPhoneRegex, '[REDACTED_PHONE]').replace(intlPhoneRegex, '[REDACTED_PHONE]');
   }
 
-  // Explicit intro ("my name is / me llamo / mi nombre es") vs descriptive ("I am / I'm")
+  const stopWords = '(?:in|at|from|near|age|aged|edad|born|dob|seeking|needing|need|looking|wanting|calling|with|without|who|for|and|en|de|con|sin|para|y|tengo)';
   const explicitName = redacted.match(
-    /\b(?:my name is|me llamo|mi nombre es)\s+([\p{L}]+(?:\s+[\p{L}]+)?)/iu
+    new RegExp(`\\b(?:my name is|me llamo|mi nombre es|name\\s*:\\s*)\\s*([\\p{L}'-]+(?:\\s+[\\p{L}'-]+){0,2}?)(?=\\s+${stopWords}\\b|\\s*[,.;!?\\[]|$)`, 'iu')
   );
   const amName = redacted.match(
-    /\b(?:i am|i'm|im|soy)\s+([\p{Lu}][\p{L}]+(?:\s+[\p{Lu}][\p{L}]+)?)/u
+    new RegExp(`\\b(?:i am|i'm|im|soy)\\s+([\\p{L}'-]+(?:\\s+[\\p{L}'-]+){0,2}?)(?=\\s+${stopWords}\\b|\\s+(?:years?\\s+old|yo|y\\/o|yrs|años)\\b|\\s*[,.;!?\\[]|$)`, 'iu')
   );
   const nameMatch = explicitName || amName;
   if (nameMatch) {
     const candidate = nameMatch[1].trim();
     const cleaned = candidate.replace(/(?:^|\s+)(?:in|at|from|and|with|en|de|con|y)\s*$/iu, '').trim();
-    const firstWord = (cleaned.split(/\s+/)[0] || '').toLowerCase();
-    if (cleaned && !NON_NAME_FIRST_WORDS.has(firstWord) && !/^\d/.test(firstWord)) {
+    const words = cleaned.split(/\s+/);
+    const firstWord = (words[0] || '').toLowerCase();
+    if (
+      cleaned
+      && !NON_NAME_FIRST_WORDS.has(firstWord)
+      && !words.some((w) => NON_NAME_FIRST_WORDS.has(w.toLowerCase()))
+      && !/^\d/.test(firstWord)
+    ) {
       quarantined.name = cleaned;
       redacted = redacted.replace(nameMatch[0], '[REDACTED_NAME]');
     }
+  }
+
+  if (extraNotes.length > 0) {
+    quarantined.private_notes = extraNotes.join(' · ');
   }
 
   return { quarantined, redactedPrompt: redacted.replace(/\s+/g, ' ').trim() };
@@ -161,8 +203,8 @@ export async function parseNaturalIntent(rawText, {
   const { quarantined, redactedPrompt } = quarantineInlinePii(rawText);
   const baselineSlots = deterministicParseIntent(redactedPrompt);
 
-  if (rawText && Object.keys(quarantined).length > 0) {
-    quarantined.private_notes = `Captured from local prompt (${new Date().toLocaleTimeString()})`;
+  if (rawText && Object.keys(quarantined).length > 0 && !quarantined.private_notes) {
+    quarantined.private_notes = `Captured locally from prompt (${new Date().toLocaleTimeString()})`;
   }
 
   const trimmedKey = typeof apiKey === 'string' ? apiKey.trim() : '';
@@ -192,7 +234,7 @@ export async function parseNaturalIntent(rawText, {
           {
             role: 'system',
             content:
-              'Extract structured civic-aid search fields as strict JSON ONLY with keys: city (Portland|Salem|Seattle|New York|Austin|Chicago or null), age (number or null), needs (both|clinic|shelter), language (English|Spanish|Mandarin|Vietnamese|Somali|Polish or null), uninsured (boolean), family_household (boolean), ada_required (boolean). Never invent PII.',
+              'Extract structured civic-aid search fields as strict JSON ONLY with keys: city (Portland|Salem|Seattle|New York|Austin|Chicago|San Francisco|Los Angeles or null), age (number or null), needs (both|clinic|shelter), language (English|Spanish|Mandarin|Vietnamese|Somali|Polish or null), uninsured (boolean), family_household (boolean), ada_required (boolean). Never invent PII.',
           },
           { role: 'user', content: redactedPrompt },
         ],
