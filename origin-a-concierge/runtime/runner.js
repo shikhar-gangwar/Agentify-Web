@@ -104,11 +104,13 @@ export async function executeAgentNetwork(network, context = null) {
   const {
     frontMan = 'intake_coordinator',
     allowedFields = [],
+    overrideCriteria = null,
     selectTargets,
     onConsent,
     assertSanitized,
     recomputeDigest,
     onPeerQuery,
+    onEvaluateRecovery,
     onSynthesize,
     onStep,
   } = context;
@@ -141,7 +143,10 @@ export async function executeAgentNetwork(network, context = null) {
   const filterAction = gateNode?.actions?.find((a) => a === 'website_filter_fields') || 'website_filter_fields';
   const tFilter = performance.now();
   emit('filter', 'active', 'Allowlist filtering + assertNoSecrets + SHA-256...');
-  const filterResult = await executeActionStep(filterAction, { allowedFields });
+  const filterResult = await executeActionStep(filterAction, {
+    allowedFields,
+    ...(overrideCriteria ? { overrideCriteria } : {}),
+  });
   const { sanitized, redactedKeys, sha256 } = filterResult;
   emit(
     'filter',
@@ -196,6 +201,25 @@ export async function executeAgentNetwork(network, context = null) {
   const shelters = peerResults.shelters || [];
   emit('bridge', 'done', `${clinics.length} clinic(s), ${shelters.length} shelter(s)`, bridgeMs);
 
+  // Node 4b: Autonomous goal-oriented recovery proposal if strict filters yielded 0 open/eligible results
+  let recoveryPlan = null;
+  if (typeof onEvaluateRecovery === 'function') {
+    const tRec = performance.now();
+    recoveryPlan = await onEvaluateRecovery({
+      query: consent.approvedPayload,
+      clinics,
+      shelters,
+    });
+    if (recoveryPlan?.needed) {
+      emit(
+        'recovery',
+        'done',
+        `Plan B (${recoveryPlan.strategy}): ${recoveryPlan.deltaLabel}`,
+        Math.round(performance.now() - tRec)
+      );
+    }
+  }
+
   // Node 5: match_synthesizer renders non-PII DOM cards and generates guidance
   const synthNode = plan.nodes.find((n) => n.type === 'synthesizer' || n.name === 'match_synthesizer');
   const renderAction = synthNode?.actions?.find((a) => a === 'website_render_matches') || 'website_render_matches';
@@ -237,6 +261,7 @@ export async function executeAgentNetwork(network, context = null) {
     hopInfo: peerResults.hopInfo || null,
     peerErrors: peerResults.peerErrors || [],
     bridgeMs,
+    recoveryPlan,
     synthesis,
   };
 }
