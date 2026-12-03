@@ -5,7 +5,7 @@ Use this before submitting on Devpost (deadline **Jan 11, 2027 @ 8:00 AM PST / 9
 ---
 
 ## 1. Code Quality & Automated Tests
-- [x] `node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/bridge-execution.test.mjs tests/runtime-and-byok.test.mjs tests/configure-origins.test.mjs tests/http-and-bridge.test.mjs` → **81 pass, 0 fail**
+- [x] `node --test packages/private-filter/test.mjs tests/conformance.test.mjs tests/bridge-execution.test.mjs tests/runtime-and-byok.test.mjs tests/configure-origins.test.mjs tests/http-and-bridge.test.mjs tests/agent-eval.test.mjs` → **85 pass, 0 fail**
 - [x] `node scripts/configure-origins.mjs --check` → passes with synced root + `.well-known/agent-manifest.json` + `.well-known/agent-card.json`
 - [x] Zero hardcoded API keys in any file
 - [x] `.gitignore` excludes `skills/`, `.vscode/`, `*.log`, `__pycache__/`
@@ -31,7 +31,10 @@ Use this before submitting on Devpost (deadline **Jan 11, 2027 @ 8:00 AM PST / 9
 - [x] Natural-language goal prompt + 3 quick scenarios (Elena, Marcus, Sofía)
 - [x] Segmented tabs (`Matches`, `System Map`, `Privacy Audit`) + calm pipeline + follow-up Q&A + verified civic directories across 8 cities (`OpenReferral HSDS v3`) + floating toasts
 - [x] Result filter chips (`All`, `Clinics`, `Shelters`, `Walk-ins`, `ADA Only`) + Copy Address + `tel:` links + Bed Meter bars
-- [x] Judge Security Sandbox: Leak Guard, Rogue Origin, and Origin A Bridge Vault Probe all work live
+- [x] Judge Security Sandbox: Leak Guard, Rogue Origin, Origin A Bridge Vault Probe, and **Verified Agent Eval Rubric** scorecard all work live
+- [x] Autonomous Goal-Oriented Plan B Recovery re-opens Consent Card with updated JSON + SHA-256 on 0-match constrained queries
+- [x] Deterministic Bilingual Crisis Escalation Guardrail (`role="alert"` Immediate Help Banner `911`/`988`/`211`) triggers strictly locally with 0% false positives on routine shelter queries
+- [x] Progressive-enhancement bilingual Web Speech Voice Intake (`en-US`/`es-ES`, cleanly hidden when unsupported, quarantined via `quarantineInlinePii()`)
 
 ## 5. Performance
 - [x] `<link rel="modulepreload">` covers all 9 Origin A ES module entrypoints
