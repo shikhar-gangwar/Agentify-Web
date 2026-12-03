@@ -131,6 +131,46 @@ export function quarantineInlinePii(rawText = '') {
   return { quarantined, redactedPrompt: redacted.replace(/\s+/g, ' ').trim() };
 }
 
+const CRISIS_RULES = [
+  {
+    category: 'self_harm',
+    name: 'self_harm_signal',
+    regex: /\b(?:suicidal|suicide|kill myself|end my life|self[- ]harm|hurt myself|want to die|suicidio|suicida|quitarme la vida|hacerme daño|hacerme dano|quiero morir|matarme)\b/i,
+  },
+  {
+    category: 'medical_emergency',
+    name: 'acute_medical_emergency',
+    regex: /\b(?:chest pain|can'?t breathe|cannot breathe|not breathing|unconscious|overdose|severe bleeding|heavy bleeding|stroke|heart attack|anaphylaxis|dolor de pecho|no puedo respirar|inconsciente|sobredosis|hemorragia|infarto)\b/i,
+  },
+  {
+    category: 'physical_danger',
+    name: 'immediate_physical_danger',
+    regex: /\b(?:in immediate danger|being attacked|unsafe right now|active threat|domestic violence right now|weapon threat|being beaten|peligro inmediato|me están atacando|me estan atacando|violencia ahora|peligro de muerte)\b/i,
+  },
+];
+
+/**
+ * Deterministic bilingual crisis escalation guardrail.
+ * Evaluates raw local intake strictly on-device and NEVER transmits matched text or crisis flags externally.
+ */
+export function detectCrisisSignal(rawText = '') {
+  const text = String(rawText || '').trim();
+  if (!text) {
+    return { triggered: false, severity: 'none', category: null, matchedRule: null };
+  }
+  for (const rule of CRISIS_RULES) {
+    if (rule.regex.test(text)) {
+      return {
+        triggered: true,
+        severity: 'high',
+        category: rule.category,
+        matchedRule: rule.name,
+      };
+    }
+  }
+  return { triggered: false, severity: 'none', category: null, matchedRule: null };
+}
+
 /**
  * Deterministic Zero-Key natural-language parser converting EN/ES goals into clean civic slots.
  */
@@ -204,6 +244,7 @@ export async function parseNaturalIntent(rawText, {
 } = {}) {
   const { quarantined, redactedPrompt } = quarantineInlinePii(rawText);
   const baselineSlots = deterministicParseIntent(redactedPrompt);
+  const crisis = detectCrisisSignal(rawText);
 
   if (rawText && Object.keys(quarantined).length > 0 && !quarantined.private_notes) {
     quarantined.private_notes = `Captured locally from prompt (${new Date().toLocaleTimeString()})`;
@@ -216,6 +257,7 @@ export async function parseNaturalIntent(rawText, {
       slots: baselineSlots,
       quarantined,
       redactedPrompt,
+      crisis,
       mode: 'zero-key',
     };
   }
@@ -259,13 +301,14 @@ export async function parseNaturalIntent(rawText, {
     if (typeof parsed.ada_required === 'boolean') merged.ada_required = merged.ada_required || parsed.ada_required;
 
     assertNoSecrets(merged);
-    return { slots: merged, quarantined, redactedPrompt, mode: 'byok', model };
+    return { slots: merged, quarantined, redactedPrompt, crisis, mode: 'byok', model };
   } catch (err) {
     assertNoSecrets(baselineSlots);
     return {
       slots: baselineSlots,
       quarantined,
       redactedPrompt,
+      crisis,
       mode: 'zero-key',
       warning: err.message,
     };
