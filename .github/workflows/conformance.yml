@@ -23,8 +23,8 @@ jobs:
       - name: Run private-filter unit tests
         run: node --test packages/private-filter/test.mjs
 
-      - name: Run conformance, bridge execution, runtime & origin-config tests
-        run: node --test tests/conformance.test.mjs tests/bridge-execution.test.mjs tests/runtime-and-byok.test.mjs tests/configure-origins.test.mjs
+      - name: Run conformance, bridge execution, runtime, eval & origin-config tests
+        run: node --test tests/conformance.test.mjs tests/bridge-execution.test.mjs tests/runtime-and-byok.test.mjs tests/configure-origins.test.mjs tests/agent-eval.test.mjs
 
       - name: Verify configure-origins consistency
         run: node scripts/configure-origins.mjs --check
