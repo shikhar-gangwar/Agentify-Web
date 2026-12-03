@@ -2258,6 +2258,58 @@ textarea:focus {
   line-height: 1.45;
 }
 
+/* ── Eval Scorecard in Privacy Audit ────────────────────────────── */
+.eval-scorecard {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-light);
+  margin-bottom: 12px;
+}
+
+.eval-scorecard-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.eval-scorecard-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.eval-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.eval-stat {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border-light);
+}
+
+.eval-stat-val {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary-hover);
+}
+
+.eval-stat-lbl {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
 /* ── Responsive Breakpoints ─────────────────────────────────────── */
 @media (max-width: 940px) {
   .workspace-grid,
@@ -2266,6 +2318,10 @@ textarea:focus {
   .audit-split,
   .mesh-nodes-grid {
     grid-template-columns: 1fr;
+  }
+
+  .eval-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .mesh-svg-edges {
