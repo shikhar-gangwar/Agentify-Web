@@ -15,15 +15,18 @@ const FILES_TO_STAGE = [
   'origin-a-concierge/agent-manifest.json',
   'origin-a-concierge/.well-known/agent-manifest.json',
   'origin-a-concierge/.well-known/nsdeploy.json',
+  'origin-a-concierge/.well-known/agent-card.json',
   'origin-a-concierge/links.json',
   'origin-a-concierge/bridge/action-bridge.html',
   'origin-b-clinic-peer/agent-manifest.json',
   'origin-b-clinic-peer/.well-known/agent-manifest.json',
   'origin-b-clinic-peer/.well-known/nsdeploy.json',
+  'origin-b-clinic-peer/.well-known/agent-card.json',
   'origin-b-clinic-peer/bridge/action-bridge.html',
   'origin-c-shelter-peer/agent-manifest.json',
   'origin-c-shelter-peer/.well-known/agent-manifest.json',
   'origin-c-shelter-peer/.well-known/nsdeploy.json',
+  'origin-c-shelter-peer/.well-known/agent-card.json',
   'origin-c-shelter-peer/bridge/action-bridge.html',
 ];
 
@@ -71,6 +74,9 @@ describe('configure-origins.mjs production switch & reset verification', () => {
 
       const bridgeC = readFileSync(join(tempRoot, 'origin-c-shelter-peer', 'bridge', 'action-bridge.html'), 'utf-8');
       assert.ok(bridgeC.includes("'https://clinic.aidmesh.example'"));
+
+      const cardB = JSON.parse(readFileSync(join(tempRoot, 'origin-b-clinic-peer', '.well-known', 'agent-card.json'), 'utf-8'));
+      assert.strictEqual(cardB.url, 'https://clinic.aidmesh.example');
 
       applyOriginConfiguration({
         originA: 'http://localhost:8001',

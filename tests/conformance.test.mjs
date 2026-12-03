@@ -85,6 +85,16 @@ describe('Required static files', () => {
         assert.strictEqual(readFileSync(wkPath, 'utf-8'), rootManifest);
       });
 
+      it('.well-known/agent-card.json exists and satisfies A2A privacy metadata', () => {
+        const cardPath = originPath(origin.dir, '.well-known', 'agent-card.json');
+        assert.ok(existsSync(cardPath), `.well-known/agent-card.json missing in ${origin.dir}`);
+        const card = readJSON(cardPath);
+        assert.ok(card.name && card.url);
+        assert.ok(Array.isArray(card.skills) && card.skills.length > 0);
+        assert.strictEqual(card.privacy?.sly_data_isolation, 'strict');
+        assert.strictEqual(card.privacy?.allow_external_leak, false);
+      });
+
       it('favicon.svg exists', () => {
         assert.ok(existsSync(originPath(origin.dir, 'favicon.svg')), `favicon.svg missing in ${origin.dir}`);
       });
@@ -350,23 +360,45 @@ describe('Runtime security, i18n parity & zero-key synthesizer', () => {
     assert.strictEqual(langSelfParse.slots.language, 'Spanish');
     assert.strictEqual(langSelfParse.slots.city, 'Portland');
 
-    const allPdxClinics = readJSON(originPath('origin-b-clinic-peer', 'data', 'clinics.json')).filter((c) => c.city === 'Portland');
+    // Regression checks for lowercase self-introduced name, street address, DOB, and SF/LA parsing
+    const sensitiveCase = quarantineInlinePii(
+      'i am maria gonzalez, born 04/12/1992, at 727 W Burnside St Apt 3B, call +52 55 1234 5678 in sf needing clinic'
+    );
+    assert.strictEqual(sensitiveCase.quarantined.name, 'maria gonzalez');
+    assert.ok(sensitiveCase.quarantined.private_notes.includes('04/12/1992'));
+    assert.ok(sensitiveCase.quarantined.private_notes.includes('727 W Burnside St'));
+    assert.ok(!sensitiveCase.redactedPrompt.includes('maria gonzalez'));
+    assert.ok(!sensitiveCase.redactedPrompt.includes('04/12/1992'));
+    assert.ok(!sensitiveCase.redactedPrompt.includes('727 W Burnside St'));
+    assert.ok(!sensitiveCase.redactedPrompt.includes('1234 5678'));
+
+    const sfParse = await parseNaturalIntent('Urgent medical clinic in sf needing Spanish support', { lang: 'en' });
+    assert.strictEqual(sfParse.slots.city, 'San Francisco');
+    assert.strictEqual(sfParse.slots.language, 'Spanish');
+
+    const laParse = await parseNaturalIntent('Emergency shelter in Los Angeles for family', { lang: 'en' });
+    assert.strictEqual(laParse.slots.city, 'Los Angeles');
+    assert.strictEqual(laParse.slots.family_household, true);
+
+    const chicagoClinics = readJSON(originPath('origin-b-clinic-peer', 'data', 'clinics.json')).filter((c) => c.city === 'Chicago');
     const filteredQa = await answerFollowupQuestion('Which clinic speaks Spanish and what transit goes there?', {
-      query: { city: 'Portland' },
-      clinics: allPdxClinics,
+      query: { city: 'Chicago' },
+      clinics: chicagoClinics,
       shelters,
       lang: 'en',
     });
-    assert.ok(filteredQa.answer.includes('Downtown Free Clinic'));
-    assert.ok(!filteredQa.answer.includes('Eastside Community Health Center'));
+    assert.ok(filteredQa.answer.includes('Esperanza Health Centers'));
+    assert.ok(!filteredQa.answer.includes('Howard Brown Health'));
   });
 
-  it('all three action-bridge.html files expose ping, get_capabilities, and discover_network', () => {
+  it('all three action-bridge.html files expose ping, get_capabilities, discover_network, and MCP tools/list', () => {
     for (const origin of ORIGINS) {
       const bridgeHtml = readFileSync(originPath(origin.dir, 'bridge', 'action-bridge.html'), 'utf-8');
       assert.ok(bridgeHtml.includes('ping:'), `${origin.dir} bridge missing ping`);
       assert.ok(bridgeHtml.includes('get_capabilities:'), `${origin.dir} bridge missing get_capabilities`);
       assert.ok(bridgeHtml.includes('discover_network:'), `${origin.dir} bridge missing discover_network`);
+      assert.ok(bridgeHtml.includes("'tools/list'"), `${origin.dir} bridge missing MCP tools/list`);
+      assert.ok(bridgeHtml.includes("'tools/call'"), `${origin.dir} bridge missing MCP tools/call`);
     }
   });
 
@@ -387,13 +419,22 @@ describe('Runtime security, i18n parity & zero-key synthesizer', () => {
 // 5. Multi-city data, HTML preload/manifest tags, & secret hygiene
 // ══════════════════════════════════════════════════════════════════
 describe('Multi-city data, HTML links & static secret hygiene', () => {
-  it('clinics.json and shelters.json cover Portland, Salem, Seattle, New York, Austin, and Chicago', () => {
+  it('clinics.json and shelters.json cover 8 verified cities with OpenReferral HSDS metadata and zero fake 555 contacts', () => {
     const clinics = readJSON(originPath('origin-b-clinic-peer', 'data', 'clinics.json'));
     const shelters = readJSON(originPath('origin-c-shelter-peer', 'data', 'shelters.json'));
-    assert.ok(Array.isArray(clinics) && clinics.length >= 7);
-    assert.ok(Array.isArray(shelters) && shelters.length >= 8);
+    assert.ok(Array.isArray(clinics) && clinics.length >= 13);
+    assert.ok(Array.isArray(shelters) && shelters.length >= 15);
 
-    const expectedCities = ['Portland', 'Salem', 'Seattle', 'New York', 'Austin', 'Chicago'];
+    const expectedCities = [
+      'Portland',
+      'Salem',
+      'Seattle',
+      'New York',
+      'Austin',
+      'Chicago',
+      'San Francisco',
+      'Los Angeles',
+    ];
     const clinicCities = new Set(clinics.map((c) => c.city));
     const shelterCities = new Set(shelters.map((s) => s.city));
 
@@ -402,14 +443,20 @@ describe('Multi-city data, HTML links & static secret hygiene', () => {
       assert.ok(shelterCities.has(city), `shelters.json missing city: ${city}`);
     }
     for (const c of clinics) {
+      assert.strictEqual(c.data_standard, 'OpenReferral HSDS v3');
       assert.strictEqual(typeof c.ada_accessible, 'boolean');
       assert.ok(Array.isArray(c.languages) && c.languages.length > 0);
       assert.ok(c.transit);
+      assert.ok(!String(c.contact || '').includes('555-'), `Fake 555 number in clinic ${c.id}`);
+      assert.doesNotThrow(() => new URL(c.verified_source));
     }
     for (const s of shelters) {
+      assert.strictEqual(s.data_standard, 'OpenReferral HSDS v3');
       assert.strictEqual(typeof s.ada_accessible, 'boolean');
       assert.ok(Array.isArray(s.languages) && s.languages.length > 0);
       assert.ok(s.transit);
+      assert.ok(!String(s.contact || '').includes('555-'), `Fake 555 number in shelter ${s.id}`);
+      assert.doesNotThrow(() => new URL(s.verified_source));
     }
   });
 

@@ -185,7 +185,7 @@ describe('Cross-origin action-bridge.html execution suite', () => {
     assert.strictEqual(rogueReplies.length, 0);
   });
 
-  it('Origin B bridge filters clinics, resolves city aliases, checks age/ADA, and blocks rogue origins', async () => {
+  it('Origin B bridge filters verified clinics, resolves city/state aliases, checks age policies, supports MCP, and blocks rogue origins', async () => {
     const bridge = loadBridgeHarness('origin-b-clinic-peer', 'http://localhost:8002');
 
     const [pdxReply] = await bridge.dispatch({
@@ -196,7 +196,7 @@ describe('Cross-origin action-bridge.html execution suite', () => {
     });
     assert.strictEqual(pdxReply.targetOrigin, 'http://localhost:8001');
     assert.strictEqual(pdxReply.msg.result.matches.length, 2);
-    assert.strictEqual(pdxReply.msg.result.matches[0].name, 'Downtown Free Clinic');
+    assert.strictEqual(pdxReply.msg.result.matches[0].name, 'Old Town Clinic (Central City Concern)');
     assert.strictEqual(pdxReply.msg.result.matches[0].eligible, true);
     assert.strictEqual(pdxReply.msg.result.matches[0].language_match, true);
 
@@ -208,6 +208,22 @@ describe('Cross-origin action-bridge.html execution suite', () => {
     });
     assert.strictEqual(nycReply.msg.result.matches[0].city, 'New York');
 
+    const [sfReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-b-sf',
+      action: 'lookup_clinics',
+      payload: { city: 'sf', uninsured: true },
+    });
+    assert.strictEqual(sfReply.msg.result.matches[0].city, 'San Francisco');
+
+    const [laReply] = await bridge.dispatch({
+      type: 'nsdeploy-actions-v1',
+      requestId: 'req-b-la',
+      action: 'lookup_clinics',
+      payload: { city: 'Los Angeles, CA', uninsured: true },
+    });
+    assert.strictEqual(laReply.msg.result.matches[0].city, 'Los Angeles');
+
     const [stateSuffixReply] = await bridge.dispatch({
       type: 'nsdeploy-actions-v1',
       requestId: 'req-b-state',
@@ -216,23 +232,15 @@ describe('Cross-origin action-bridge.html execution suite', () => {
     });
     assert.strictEqual(stateSuffixReply.msg.result.matches.length, 2);
 
-    const [salemReply] = await bridge.dispatch({
+    const [chiAgeReply] = await bridge.dispatch({
       type: 'nsdeploy-actions-v1',
       requestId: 'req-b-3',
       action: 'lookup_clinics',
-      payload: { city: 'Salem', age: 14 },
+      payload: { city: 'Chicago', age: 14 },
     });
-    assert.strictEqual(salemReply.msg.result.matches[0].eligible, false);
-    assert.match(salemReply.msg.result.matches[0].eligibility_note, /18\+/);
-
-    const [chiAdaReply] = await bridge.dispatch({
-      type: 'nsdeploy-actions-v1',
-      requestId: 'req-b-4',
-      action: 'lookup_clinics',
-      payload: { city: 'Chicago', ada_required: true },
-    });
-    assert.strictEqual(chiAdaReply.msg.result.matches[0].eligible, false);
-    assert.match(chiAdaReply.msg.result.matches[0].eligibility_note, /ADA/i);
+    const adultRestricted = chiAgeReply.msg.result.matches.find((c) => c.name.includes('Howard Brown'));
+    assert.strictEqual(adultRestricted.eligible, false);
+    assert.match(adultRestricted.eligibility_note, /18\+/);
 
     const [capsReply] = await bridge.dispatch({
       type: 'nsdeploy-actions-v1',
@@ -242,6 +250,19 @@ describe('Cross-origin action-bridge.html execution suite', () => {
     });
     assert.ok(capsReply.msg.result.actions.includes('lookup_clinics'));
 
+    // MCP JSON-RPC 2.0 tools/list + tools/call
+    const [mcpList] = await bridge.dispatch({ jsonrpc: '2.0', id: 'mcp-1', method: 'tools/list', params: {} });
+    assert.ok(mcpList.msg.result.tools.some((t) => t.name === 'lookup_clinics'));
+
+    const [mcpCall] = await bridge.dispatch({
+      jsonrpc: '2.0',
+      id: 'mcp-2',
+      method: 'tools/call',
+      params: { name: 'lookup_clinics', arguments: { city: 'Austin' } },
+    });
+    assert.strictEqual(mcpCall.msg.result.isError, false);
+    assert.strictEqual(mcpCall.msg.result.structuredContent.matches[0].city, 'Austin');
+
     const rogueReplies = await bridge.dispatch(
       { type: 'nsdeploy-actions-v1', requestId: 'req-b-evil', action: 'lookup_clinics', payload: { city: 'Portland' } },
       'https://untrusted.example'
@@ -249,7 +270,7 @@ describe('Cross-origin action-bridge.html execution suite', () => {
     assert.strictEqual(rogueReplies.length, 0);
   });
 
-  it('Origin C bridge filters shelters by beds, family policy, ADA, and blocks rogue origins', async () => {
+  it('Origin C bridge filters verified shelters by beds, family policy, ADA, supports MCP, and blocks rogue origins', async () => {
     const bridge = loadBridgeHarness('origin-c-shelter-peer', 'http://localhost:8003');
 
     const [familyReply] = await bridge.dispatch({
@@ -259,12 +280,12 @@ describe('Cross-origin action-bridge.html execution suite', () => {
       payload: { city: 'Portland', family_household: true, language: 'Spanish' },
     });
     const matches = familyReply.msg.result.matches;
-    assert.strictEqual(matches.length, 2);
-    assert.strictEqual(matches[0].name, 'Family Haven Shelter');
+    assert.strictEqual(matches.length, 3);
+    assert.match(matches[0].name, /Shepherd's Door/);
     assert.strictEqual(matches[0].eligible, true);
-    assert.strictEqual(matches[1].name, 'Hope Emergency Shelter');
-    assert.strictEqual(matches[1].eligible, false);
-    assert.match(matches[1].eligibility_note, /Individual adults only/i);
+    const adultOnlyShelter = matches.find((m) => m.name.includes('Burnside Shelter'));
+    assert.strictEqual(adultOnlyShelter.eligible, false);
+    assert.match(adultOnlyShelter.eligibility_note, /Individual adults only/i);
 
     const [salemOpenReply] = await bridge.dispatch({
       type: 'nsdeploy-actions-v1',
@@ -273,7 +294,7 @@ describe('Cross-origin action-bridge.html execution suite', () => {
       payload: { city: 'Salem OR' },
     });
     assert.strictEqual(salemOpenReply.msg.result.matches.length, 1);
-    assert.strictEqual(salemOpenReply.msg.result.matches[0].name, 'Cascadia Warm Refuge');
+    assert.match(salemOpenReply.msg.result.matches[0].name, /Simonka Place/);
 
     const [salemFullReply] = await bridge.dispatch({
       type: 'nsdeploy-actions-v1',
@@ -282,14 +303,36 @@ describe('Cross-origin action-bridge.html execution suite', () => {
       payload: { city: 'Salem', include_full: true, ada_required: true },
     });
     assert.strictEqual(salemFullReply.msg.result.matches.length, 2);
-    const fullShelter = salemFullReply.msg.result.matches.find((s) => s.name === 'Safe Night Shelter');
-    assert.strictEqual(fullShelter.eligible, false);
+    const waitlistedShelter = salemFullReply.msg.result.matches.find((s) => s.name.includes('Union Gospel Mission'));
+    assert.strictEqual(waitlistedShelter.beds_available, 0);
+
+    const [mcpShelterCall] = await bridge.dispatch({
+      jsonrpc: '2.0',
+      id: 'mcp-c-1',
+      method: 'tools/call',
+      params: { name: 'lookup_shelters', arguments: { city: 'la' } },
+    });
+    assert.strictEqual(mcpShelterCall.msg.result.isError, false);
+    assert.strictEqual(mcpShelterCall.msg.result.structuredContent.matches[0].city, 'Los Angeles');
 
     const rogueReplies = await bridge.dispatch(
       { type: 'nsdeploy-actions-v1', requestId: 'req-c-evil', action: 'lookup_shelters', payload: { city: 'Portland' } },
       'https://untrusted.example'
     );
     assert.strictEqual(rogueReplies.length, 0);
+  });
+
+  it('Origin A blocks read_sly_data even over MCP JSON-RPC 2.0 tools/call', async () => {
+    const bridgeA = loadBridgeHarness('origin-a-concierge', 'http://localhost:8001');
+    const [mcpDeny] = await bridgeA.dispatch({
+      jsonrpc: '2.0',
+      id: 'mcp-a-sly',
+      method: 'tools/call',
+      params: { name: 'read_sly_data', arguments: {} },
+    });
+    assert.strictEqual(mcpDeny.msg.result.isError, true);
+    assert.strictEqual(mcpDeny.msg.result.structuredContent.blocked, true);
+    assert.match(mcpDeny.msg.result.content[0].text, /Access denied/i);
   });
 
   it('Origin B executes max_hop_depth=1 non-PII B→C lookup on Origin C and blocks depth recursion', async () => {
@@ -330,7 +373,7 @@ describe('Cross-origin action-bridge.html execution suite', () => {
     assert.strictEqual(forwardedToC.age, undefined);
     assert.strictEqual(forwardedToC.uninsured, undefined);
     assert.strictEqual(forwardedToC.family_household, undefined);
-    assert.ok(hop.shelters_found.some((s) => s.name === 'Family Haven Shelter'));
+    assert.ok(hop.shelters_found.some((s) => s.name.includes("Shepherd's Door")));
     assert.ok(reply.msg.result.matches[0].colocated_shelter);
 
     // Recursion guard: hop_depth >= 1 does not trigger another hop
