@@ -737,6 +737,26 @@ button:focus-visible {
   flex-shrink: 0;
 }
 
+.ask-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-voice.listening {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+  color: var(--primary-hover);
+  box-shadow: 0 0 0 3px var(--primary-glow);
+}
+
 .ask-hint {
   font-size: 0.72rem;
   color: var(--muted);
