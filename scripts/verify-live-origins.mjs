@@ -97,6 +97,7 @@ export async function verifyLiveOrigins({
       rootManifestRes,
       wkManifestRes,
       nsRes,
+      cardRes,
       netRes,
       linksRes,
       bridgeRes,
@@ -106,6 +107,7 @@ export async function verifyLiveOrigins({
       fetchText(`${spec.origin}/agent-manifest.json`),
       fetchText(`${spec.origin}/.well-known/agent-manifest.json`),
       fetchText(`${spec.origin}/.well-known/nsdeploy.json`),
+      fetchText(`${spec.origin}/.well-known/agent-card.json`),
       fetchText(`${spec.origin}/${spec.network}`),
       fetchText(`${spec.origin}/links.json`),
       fetchText(`${spec.origin}/bridge/action-bridge.html`),
@@ -124,6 +126,7 @@ export async function verifyLiveOrigins({
 
     const manifest = JSON.parse(rootManifestRes.text);
     const nsdeploy = JSON.parse(nsRes.text);
+    const card = JSON.parse(cardRes.text);
     const network = JSON.parse(netRes.text);
     const links = JSON.parse(linksRes.text);
 
@@ -132,6 +135,12 @@ export async function verifyLiveOrigins({
     }
     if (nsdeploy.identity !== spec.identity) {
       throw new Error(`${spec.origin}: nsdeploy.identity mismatch (${nsdeploy.identity} !== ${spec.identity})`);
+    }
+    if (!card.name || !Array.isArray(card.skills) || card.skills.length === 0) {
+      throw new Error(`${spec.origin}: /.well-known/agent-card.json missing name or skills[]`);
+    }
+    if (!skipPeerUrlMatch && normalizeOrigin(card.url) !== spec.origin) {
+      throw new Error(`${spec.origin}: /.well-known/agent-card.json url mismatch (${card.url} !== ${spec.origin})`);
     }
     if (!Array.isArray(network.agents) || network.agents.length === 0) {
       throw new Error(`${spec.origin}: ${spec.network} missing agents[]`);
@@ -144,6 +153,7 @@ export async function verifyLiveOrigins({
       assertCorsHeader(rootManifestRes.res, `${spec.origin}/agent-manifest.json`);
       assertCorsHeader(wkManifestRes.res, `${spec.origin}/.well-known/agent-manifest.json`);
       assertCorsHeader(nsRes.res, `${spec.origin}/.well-known/nsdeploy.json`);
+      assertCorsHeader(cardRes.res, `${spec.origin}/.well-known/agent-card.json`);
       assertCorsHeader(netRes.res, `${spec.origin}/${spec.network}`);
 
       const optRes = await fetch(`${spec.origin}/agent-manifest.json`, { method: 'OPTIONS' });

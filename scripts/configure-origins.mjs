@@ -78,6 +78,12 @@ export function applyOriginConfiguration({ originA, originB, originC, rootDir = 
   nsA.imports = [b, c];
   writeJson('origin-a-concierge/.well-known/nsdeploy.json', nsA, rootDir);
 
+  if (existsSync(join(rootDir, 'origin-a-concierge/.well-known/agent-card.json'))) {
+    const cardA = readJson('origin-a-concierge/.well-known/agent-card.json', rootDir);
+    cardA.url = a;
+    writeJson('origin-a-concierge/.well-known/agent-card.json', cardA, rootDir);
+  }
+
   writeJson('origin-a-concierge/links.json', {
     clinic_peer: `${b}/clinic_eligibility`,
     shelter_peer: `${c}/shelter_availability`,
@@ -95,6 +101,12 @@ export function applyOriginConfiguration({ originA, originB, originC, rootDir = 
   nsB.imports = [c];
   writeJson('origin-b-clinic-peer/.well-known/nsdeploy.json', nsB, rootDir);
 
+  if (existsSync(join(rootDir, 'origin-b-clinic-peer/.well-known/agent-card.json'))) {
+    const cardB = readJson('origin-b-clinic-peer/.well-known/agent-card.json', rootDir);
+    cardB.url = b;
+    writeJson('origin-b-clinic-peer/.well-known/agent-card.json', cardB, rootDir);
+  }
+
   writeJson('origin-b-clinic-peer/links.json', {
     shelter_peer: `${c}/shelter_availability`,
   }, rootDir);
@@ -109,6 +121,12 @@ export function applyOriginConfiguration({ originA, originB, originC, rootDir = 
   const nsC = readJson('origin-c-shelter-peer/.well-known/nsdeploy.json', rootDir);
   nsC.site_url = `${c}/`;
   writeJson('origin-c-shelter-peer/.well-known/nsdeploy.json', nsC, rootDir);
+
+  if (existsSync(join(rootDir, 'origin-c-shelter-peer/.well-known/agent-card.json'))) {
+    const cardC = readJson('origin-c-shelter-peer/.well-known/agent-card.json', rootDir);
+    cardC.url = c;
+    writeJson('origin-c-shelter-peer/.well-known/agent-card.json', cardC, rootDir);
+  }
 
   // Bridges
   const allowList = buildAllowedOriginList({ originA: a, originB: b, originC: c });
@@ -146,7 +164,12 @@ export function checkOriginConsistency(rootDir = ROOT) {
   if (normalizeOrigin(linksB.shelter_peer) !== urlC || !(nsB.imports || []).includes(urlC)) {
     throw new Error('Origin B links.json / nsdeploy.json must point to Origin C for multi-hop');
   }
-  for (const dir of ['origin-a-concierge', 'origin-b-clinic-peer', 'origin-c-shelter-peer']) {
+  const checks = [
+    ['origin-a-concierge', urlA],
+    ['origin-b-clinic-peer', urlB],
+    ['origin-c-shelter-peer', urlC],
+  ];
+  for (const [dir, expectedSelfUrl] of checks) {
     const wkPath = join(rootDir, dir, '.well-known', 'agent-manifest.json');
     if (!existsSync(wkPath)) {
       throw new Error(`Missing .well-known/agent-manifest.json in ${dir}`);
@@ -155,6 +178,14 @@ export function checkOriginConsistency(rootDir = ROOT) {
     const wkRaw = readFileSync(wkPath, 'utf-8');
     if (rootRaw !== wkRaw) {
       throw new Error(`${dir}/.well-known/agent-manifest.json is out of sync with agent-manifest.json`);
+    }
+    const cardPath = join(rootDir, dir, '.well-known', 'agent-card.json');
+    if (!existsSync(cardPath)) {
+      throw new Error(`Missing .well-known/agent-card.json in ${dir}`);
+    }
+    const card = JSON.parse(readFileSync(cardPath, 'utf-8'));
+    if (normalizeOrigin(card.url) !== expectedSelfUrl) {
+      throw new Error(`${dir}/.well-known/agent-card.json url (${card.url}) does not match ${expectedSelfUrl}`);
     }
     const bridgeHtml = readFileSync(join(rootDir, dir, 'bridge', 'action-bridge.html'), 'utf-8');
     for (const expectedOrigin of [urlA, urlB, urlC]) {
