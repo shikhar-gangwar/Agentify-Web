@@ -158,5 +158,5 @@ Before any peer `<iframe>` is mounted:
 | `scripts/configure-origins.mjs` | Rewrites manifests, `.well-known/*`, `links.json`, and `ALLOWED_ORIGINS` between `localhost` and HTTPS |
 | `scripts/verify-live-origins.mjs` | Live HTTP `200`, CORS `*`, `OPTIONS` preflight, manifest parity, and secret-hygiene verifier |
 | `scripts/browser-e2e.mjs` | Headless Chrome/Edge CDP end-to-end verifier (`1440×900` desktop + `390×844` mobile) |
-| `tests/` | **81/81** passing tests across `conformance.test.mjs`, `bridge-execution.test.mjs`, `runtime-and-byok.test.mjs`, `configure-origins.test.mjs`, and `http-and-bridge.test.mjs` |
+| `tests/` | **85/85** passing tests across `conformance.test.mjs`, `bridge-execution.test.mjs`, `runtime-and-byok.test.mjs`, `configure-origins.test.mjs`, `http-and-bridge.test.mjs`, and `agent-eval.test.mjs` (plus Crisis Escalation Guardrail, Plan B Recovery, Web Speech Voice Intake, and Privacy Audit Eval Scorecard) |
 | `.github/workflows/conformance.yml` | GitHub Actions CI running Node 20 conformance/bridge/BYOK suites + Python 3.11 live HTTP/CORS checks |
